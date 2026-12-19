@@ -1,0 +1,9 @@
+{% assign n = quote | size %}
+<div class="layout layout--col">
+  {% if n < 150 %}<div class="st-portrait" style="width:200px;height:217px;margin:0 auto 14px"></div>{% else %}<div class="st-portrait" style="width:147px;height:160px;margin:0 auto 10px"></div>{% endif %}
+  <p class="st-quote {% if n < 90 %}st-md{% elsif n < 150 %}st-sm{% else %}st-xs{% endif %}" style="text-align:center">{{ quote }}</p>
+  <div class="st-by" style="margin-top:10px;font-size:16px;text-align:center">{{ author | default: 'Sun Tzu' }}</div>
+</div>
+<div class="title_bar">
+  <span class="title">Sun Tzu</span>
+</div>

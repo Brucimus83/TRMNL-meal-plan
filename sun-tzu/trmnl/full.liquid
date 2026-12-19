@@ -1,0 +1,14 @@
+{% assign n = quote | size %}
+<div class="layout">
+  <div class="st-wrap">
+    <div class="st-portrait" style="width:368px;height:400px"></div>
+    <div class="st-text">
+      <p class="st-quote {% if n < 70 %}st-xl{% elsif n < 120 %}st-lg{% elsif n < 180 %}st-md{% else %}st-sm{% endif %}">{{ quote }}</p>
+      <div class="st-by">{{ author | default: 'Sun Tzu' }}</div>
+    </div>
+  </div>
+</div>
+<div class="title_bar">
+  <span class="title">Sun Tzu as a Service</span>
+  <span class="instance">The Art of War (probably not)</span>
+</div>

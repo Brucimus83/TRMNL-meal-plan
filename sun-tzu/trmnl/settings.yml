@@ -1,0 +1,13 @@
+---
+strategy: polling
+no_screen_padding: 'no'
+dark_mode: 'no'
+static_data: ''
+polling_verb: get
+polling_url: http://suntzu-api:8080/v1/getquote
+polling_headers: ''
+polling_body: ''
+id: sun-tzu-as-a-service
+custom_fields: []
+name: Sun Tzu
+refresh_interval: 30

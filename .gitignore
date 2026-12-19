@@ -2,3 +2,4 @@ app/data/
 *.sqlite
 *.sqlite-*
 .DS_Store
+sun-tzu/dist/portrait.png

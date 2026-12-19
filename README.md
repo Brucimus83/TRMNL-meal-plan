@@ -123,3 +123,8 @@ Leave the webhook URL empty to go back to polling (switch the plugin back to **p
 ```
 
 The feed is built field by field from an allow-list in `app/src/display.php`, so new database columns can't leak into it.
+
+## Also in this repo: Sun Tzu as a Service
+
+[`sun-tzu/`](sun-tzu/) is a second, unrelated TRMNL plugin. It shows made-up *Art of War* quotes next to a portrait of Sun Tzu.
+See [sun-tzu/README.md](sun-tzu/README.md).

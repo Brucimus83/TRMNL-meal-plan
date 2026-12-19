@@ -1,0 +1,11 @@
+<style>
+  .st-wrap { display: flex; align-items: center; gap: 28px; width: 100%; height: 100%; }
+  .st-portrait { flex: none; background: url(data:image/png;base64,{{PORTRAIT_BASE64}}) center / contain no-repeat; image-rendering: pixelated; }
+  .st-text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+  .st-quote { font-family: Georgia, "DejaVu Serif", "Liberation Serif", serif; line-height: 1.28; margin: 0; text-wrap: pretty; }
+  .st-quote::before { content: "\201C"; }
+  .st-quote::after { content: "\201D"; }
+  .st-by { margin-top: 18px; font-size: 20px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
+  .st-by::before { content: "\2014\00a0"; }
+  .st-xl { font-size: 38px; } .st-lg { font-size: 32px; } .st-md { font-size: 27px; } .st-sm { font-size: 23px; } .st-xs { font-size: 19px; }
+</style>
