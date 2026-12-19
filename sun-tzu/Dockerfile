@@ -7,7 +7,6 @@ FROM python:3.12-slim
 RUN useradd --system --no-create-home suntzu
 WORKDIR /app
 COPY app/server.py /app/
-COPY app/data/artofwar.txt /app/data/
 COPY --from=portrait /work/portrait.png /app/data/
 USER suntzu
 EXPOSE 8080

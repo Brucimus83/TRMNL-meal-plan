@@ -1,86 +1,128 @@
 #!/usr/bin/env python3
 """Sun Tzu as a Service, revived.
 
-A Python 3 rewrite of gszathmari/suntzu-generator (2015): a word-level Markov
-chain trained on Lionel Giles' 1910 translation of The Art of War that makes
-up new, plausible-sounding "quotes". Same endpoints as the original API, plus
-a portrait for the TRMNL screen.
+Fetches a funny or nonsense line from one of several free, family-safe APIs
+and attributes it, with a straight face, to Sun Tzu's The Art of War.
+Anything about food, eating, weight or bodies is filtered out, because the
+display hangs in the family kitchen.
 """
 import json
 import os
 import random
 import re
 import time
-from collections import defaultdict
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CORPUS_FILE = os.path.join(HERE, "data", "artofwar.txt")
 PORTRAIT_FILE = os.path.join(HERE, "data", "portrait.png")
-ORDER = 2
-END = re.compile(r"[.!?]$")
+UA = "sun-tzu-as-a-service/3.0 (TRMNL plugin)"
+TIMEOUT = 3
+
+# Words that must never reach the kitchen screen. Matched as whole words,
+# with optional plural/verb endings; stems ending in * match any ending.
+BLOCKED = """
+eat eats eating ate eaten eater food foods meal meals snack snacking hungry hunger starv* famish*
+diet* calori* weight weigh weighs weighed fat fatter fattest skinny thin thinner obese* overweight
+body bodies belly bellies stomach* tummy waist* thigh* mirror scale scales pound pounds kg lbs
+gym workout exercis* fitness vomit* puk* binge* purg* anorex* bulimi*
+breakfast brunch lunch dinner supper dessert desserts cook cooks cooking cooked chef chefs baker bakers bakery
+restaurant* cafe menu kitchen fridge oven
+cake cakes cookie cookies biscuit* bread toast sandwich* burger* pizza* fries chip chips crisps soup
+egg eggs cheese* milk butter sugar* sweet sweets candy chocolate* pie pies pastr* donut* doughnut* muffin*
+fruit* apple apples banana* orange oranges lemon* grape* berr* veg vegetable* potato* tomato* carrot* lettuce salad*
+meat steak bacon ham sausage* chicken turkey fish beef pork noodle* pasta spaghetti rice cereal corn bean beans nut nuts peanut*
+juice soda beer beers wine drunk vodka whisk* alcohol* booze bartender* pub pubs
+sex* sexy porn* naked nude kill* murder* suicid* die died dead death drug* gun guns
+"""
+_parts = []
+for w in BLOCKED.split():
+    _parts.append(re.escape(w[:-1]) + r"\w*" if w.endswith("*") else re.escape(w) + r"(?:s|es|ed|ing)?")
+BLOCK_RE = re.compile(r"\b(?:" + "|".join(_parts) + r")\b", re.I)
+
+# Used only when every API is down or keeps returning blocked lines.
+FALLBACK = [
+    "Never trust a staircase. It is always up to something.",
+    "The supreme art of war is to lose the remote control on purpose.",
+    "If the meeting could have been an email, the meeting has already won.",
+    "Always leave the house as if you have forgotten something. You have.",
+    "Synergistically leverage cross-platform paradigms.",
+    "A wise general does not reply all.",
+    "Know your enemy, know yourself, and know where the charger is.",
+    "Do not argue with a printer. It can sense fear.",
+    "He who hesitates is probably waiting for the Wi-Fi.",
+    "Never start a land war in the group chat.",
+]
 
 
-def load_corpus():
-    lines = []
-    with open(CORPUS_FILE, encoding="utf-8") as f:
-        for line in f:
-            line = re.sub(r"^\s*Sun Tzu said:\s*", "", line).strip()
-            line = re.sub(r"\(\d+\)\s*", "", line)  # drop "(1)" list markers
-            if line:
-                lines.append(line)
-    return lines
+def _get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        return json.loads(r.read().decode("utf-8"))
 
 
-LINES = load_corpus()
-CORPUS_TEXT = " ".join(LINES)
-CHAIN = defaultdict(list)
-STARTS = []
-for _line in LINES:
-    words = _line.split()
-    for i in range(len(words) - ORDER):
-        key = tuple(words[i : i + ORDER])
-        CHAIN[key].append(words[i + ORDER])
-        if i == 0 or END.search(words[i - 1]):
-            if words[i][:1].isupper():
-                STARTS.append(key)
+def advice():
+    return _get("https://api.adviceslip.com/advice")["slip"]["advice"], "Advice Slip"
 
 
-def _walk(max_len):
-    key = random.choice(STARTS)
-    out = list(key)
-    while True:
-        text = " ".join(out)
-        if len(text) > max_len:
-            return None
-        if END.search(out[-1]) and len(text) >= 50:
-            return text
-        nxt = CHAIN.get(tuple(out[-ORDER:]))
-        if not nxt:
-            return None
-        out.append(random.choice(nxt))
+def buzzwords():
+    phrase = _get("https://corporatebs-generator.sameerkumar.website/")["phrase"]
+    phrase = phrase.strip().rstrip(".")
+    return phrase[:1].upper() + phrase[1:].lower() + ".", "Corporate BS Generator"
 
 
-def fake_quote(max_len=250):
-    """A sentence or two that Sun Tzu never wrote (verbatim lines are rejected)."""
-    for _ in range(500):
-        q = _walk(max_len)
-        if q and q not in CORPUS_TEXT and q.count("(") == q.count(")") and q.count('"') % 2 == 0:
-            return q[0].upper() + q[1:]
-    return "All warfare is based on deception."
+def dad_joke():
+    return _get("https://icanhazdadjoke.com/")["joke"], "icanhazdadjoke"
 
 
-def response(max_len):
+def pun():
+    d = _get("https://v2.jokeapi.dev/joke/Pun,Misc?type=single&safe-mode")
+    if d.get("error") or d.get("type") != "single":
+        raise ValueError("no single joke")
+    return d["joke"], "JokeAPI"
+
+
+SOURCES = {"advice": advice, "buzzwords": buzzwords, "dadjoke": dad_joke, "pun": pun}
+
+
+def clean(text):
+    text = re.sub(r"\s+", " ", text.replace("’", "'")).strip()
+    return text
+
+
+def acceptable(text, max_len):
+    return 15 <= len(text) <= max_len and not BLOCK_RE.search(text)
+
+
+def get_quote(max_len=250, only=None):
+    names = [only] if only in SOURCES else list(SOURCES)
+    for _ in range(6):
+        name = random.choice(names)
+        try:
+            text, origin = SOURCES[name]()
+        except Exception as e:  # network error, bad JSON, API change
+            print(f"{name}: {e}", flush=True)
+            continue
+        text = clean(text)
+        if acceptable(text, max_len):
+            return text, origin
+    pool = [q for q in FALLBACK if len(q) <= max_len]
+    return random.choice(pool), "built-in"
+
+
+def response(max_len, only=None):
+    quote, origin = get_quote(max_len, only)
     return {
-        "quote": fake_quote(max_len),
+        "quote": quote,
         "author": "Sun Tzu",
-        "source": "The Art of War (probably not)",
+        "source": "The Art of War",
+        "origin": origin,
         "timestamp": int(time.time()),
     }
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "SunTzuAsAService/2.0"
+    server_version = "SunTzuAsAService/3.0"
 
     def _send(self, status, body, ctype, cache="no-store"):
         self.send_response(status)
@@ -93,12 +135,14 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def do_GET(self):
-        path = self.path.split("?", 1)[0].rstrip("/") or "/"
+        path, _, query = self.path.partition("?")
+        path = path.rstrip("/") or "/"
+        params = dict(p.split("=", 1) for p in query.split("&") if "=" in p)
         if path == "/v1/getquote":
-            body = json.dumps(response(250)).encode()
+            body = json.dumps(response(250, params.get("source"))).encode()
             self._send(200, body, "application/json")
         elif path == "/v1/gettweet":
-            body = json.dumps(response(140)).encode()
+            body = json.dumps(response(140, params.get("source"))).encode()
             self._send(200, body, "application/json")
         elif path in ("/healthcheck", "/v1/healthcheck"):
             self._send(200, b"OK\n", "text/plain")
@@ -117,5 +161,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8080"))
-    print(f"Sun Tzu as a Service on :{port} ({len(LINES)} lines, {len(CHAIN)} states)", flush=True)
+    print(f"Sun Tzu as a Service on :{port} (sources: {', '.join(SOURCES)})", flush=True)
     ThreadingHTTPServer(("", port), Handler).serve_forever()

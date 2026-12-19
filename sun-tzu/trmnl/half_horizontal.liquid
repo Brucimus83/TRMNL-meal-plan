@@ -4,7 +4,7 @@
     <div class="st-portrait" style="width:175px;height:190px"></div>
     <div class="st-text">
       <p class="st-quote {% if n < 90 %}st-lg{% elsif n < 160 %}st-md{% else %}st-sm{% endif %}">{{ quote }}</p>
-      <div class="st-by" style="margin-top:10px;font-size:16px">{{ author | default: 'Sun Tzu' }}</div>
+      <div class="st-by" style="margin-top:10px;font-size:16px">{{ author | default: 'Sun Tzu' }}, <i>{{ source | default: 'The Art of War' }}</i></div>
     </div>
   </div>
 </div>

@@ -126,5 +126,5 @@ The feed is built field by field from an allow-list in `app/src/display.php`, so
 
 ## Also in this repo: Sun Tzu as a Service
 
-[`sun-tzu/`](sun-tzu/) is a second, unrelated TRMNL plugin. It shows made-up *Art of War* quotes next to a portrait of Sun Tzu.
+[`sun-tzu/`](sun-tzu/) is a second, unrelated TRMNL plugin. It shows funny and nonsense quotes from free APIs, credited to "Sun Tzu, *The Art of War*", next to a portrait of Sun Tzu.
 See [sun-tzu/README.md](sun-tzu/README.md).
