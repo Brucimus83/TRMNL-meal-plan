@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . "/days.php";
+
 const DEFAULT_SLOTS = [
     ['breakfast', 'Breakfast', '08:00'],
     ['snack1',    'Snack 1',   '10:30'],
@@ -69,6 +71,7 @@ function migrate(PDO $pdo): void
             note TEXT NOT NULL DEFAULT ''
         );
     SQL);
+    migrate_days($pdo);
 
     if ((int) $pdo->query('SELECT COUNT(*) FROM slots')->fetchColumn() === 0) {
         $ins = $pdo->prepare('INSERT INTO slots (key, label, time, sort) VALUES (?, ?, ?, ?)');

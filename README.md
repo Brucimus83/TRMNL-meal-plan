@@ -10,8 +10,13 @@ See [docs/plan-and-mockups.html](docs/plan-and-mockups.html) for the plan and e-
 
 - Six meal slots: Breakfast, Snack 1, Lunch, Snack 2, Dinner, Snack 3 (names and times editable).
 - Food library with name, default portion, calories and private notes.
-- Plans: one day of meals each. Add foods per slot with a quantity (multiplies calories) and an optional portion override. Reorder, edit, duplicate.
-- Schedule: a plan per weekday, plus date overrides for holidays or changes from the dietitian.
+- Templates: one day of meals each. Add foods per slot with a quantity (multiplies calories) and an optional portion override. Reorder, edit, duplicate.
+- Schedule: a template per weekday, plus date overrides for holidays or changes from the dietitian.
+- Each day keeps its own record. It starts as a copy of the scheduled template and can be changed without touching the template. Food names, portions and calories are copied in, so history keeps what was planned at the time.
+  - A day that hasn't been changed or logged still follows the schedule: template, food and schedule edits apply to it. The first change or logged item detaches it ("changed"), and **Go back to the schedule** re-attaches it.
+  - Log each food as **Eaten**, **Half** or **Skipped** (tap again to clear), and add **extras** that weren't in the plan.
+  - Past dates are never filled in automatically. You can create one from a template to log it after the fact.
+- History: planned vs eaten calories per day for 7, 14, 30 or 90 days, as a chart and a table, with an optional daily target (Settings). Select any day to view or change it. Admin only.
 - Per-plan or per-day encouraging note shown on the display.
 - Local weather in the bottom bar (now, high/low, chance of rain) from Open-Meteo, no API key needed. Set the place in Settings (default Gamlingay).
 - Display highlights the current meal in reverse and marks the next one; past meals get a dashed border.

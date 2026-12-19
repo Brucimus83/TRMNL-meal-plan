@@ -18,8 +18,23 @@ function fmt_qty(float $q): string
 function display_payload(?DateTimeImmutable $now = null, ?array $planOverride = null): array
 {
     $now ??= new DateTimeImmutable('now', tz());
-    $plan = $planOverride ?? plan_for_date($now);
-    $items = $plan ? plan_items((int) $plan['id']) : [];
+    if ($planOverride) {
+        // Template preview: show the template itself.
+        $plan = $planOverride;
+        $items = plan_items((int) $plan['id']);
+        $note = trim((string) (($plan['override_note'] ?? '') ?: $plan['note']));
+    } else {
+        // Normal use: today's own record (created from the schedule if needed).
+        $day = day_ensure($now->format('Y-m-d'));
+        $items = [];
+        foreach (day_items($day['date']) as $slot => $rows) {
+            foreach ($rows as $r) {
+                $items[$slot][] = ['name' => $r['name'], 'quantity' => $r['quantity'], 'portion_display' => $r['portion']];
+            }
+        }
+        $plan = $items ? ['name' => $day['plan_name']] : null;
+        $note = trim((string) $day['note']);
+    }
     $showPortions = setting('show_portions', '1') === '1';
     $hm = $now->format('H:i');
 
@@ -53,11 +68,6 @@ function display_payload(?DateTimeImmutable $now = null, ?array $planOverride = 
             'items' => $list,
             'item_count' => count($list),
         ];
-    }
-
-    $note = '';
-    if ($plan) {
-        $note = trim((string) (($plan['override_note'] ?? '') ?: $plan['note']));
     }
 
     return [

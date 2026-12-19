@@ -43,6 +43,8 @@ if ($method === 'POST') {
     if (is_logged_in()) {
         register_shutdown_function(function (): void {
             try {
+                // Days nobody has changed yet pick up template, food and schedule edits.
+                days_resync();
                 push_display();
             } catch (Throwable) {
             }
@@ -137,24 +139,339 @@ function find_plan(int $id): array
     return $p;
 }
 
-// ---------- Today ----------
+function food_options(): string
+{
+    $o = '<option value="">Choose a food…</option>';
+    foreach (q('SELECT id, name, portion, calories FROM foods ORDER BY name COLLATE NOCASE')->fetchAll() as $f) {
+        $o .= '<option value="' . (int) $f['id'] . '">' . h($f['name']) . ($f['portion'] !== '' ? ' · ' . h($f['portion']) : '') . ' (' . (int) $f['calories'] . ' kcal)</option>';
+    }
+    return $o;
+}
+
+/** A food picked from the list, or a new one created from the new_* fields. Returns its id or 0. */
+function food_from_form(): int
+{
+    $foodId = (int) post('food_id');
+    if (!$foodId && post('new_name') !== '') {
+        q('INSERT INTO foods (name, calories, portion) VALUES (?, ?, ?)', [post('new_name'), max(0, (int) post('new_calories', '0')), post('new_portion')]);
+        $foodId = (int) db()->lastInsertId();
+        flash('Added “' . post('new_name') . '” to the food library.');
+    }
+    return $foodId;
+}
+
+function new_food_fields(string $sk): string
+{
+    return '<details class="newfood"><summary>Not in the list? Create a new food</summary><div class="newfood-fields">'
+        . '<label>Name<input name="new_name" id="new-name-' . $sk . '"></label>'
+        . '<label>Default portion<input name="new_portion" id="new-portion-' . $sk . '" placeholder="e.g. 1 bowl"></label>'
+        . '<label>Calories<input type="number" name="new_calories" id="new-kcal-' . $sk . '" min="0" inputmode="numeric"></label>'
+        . '<p class="muted small">Leave the list above on “Choose a food…” and press Add.</p></div></details>';
+}
+
+function long_date(string $date): string
+{
+    return (new DateTimeImmutable($date))->format('l j F Y');
+}
+
+/** Stat tiles and progress bar for a day's totals. */
+function day_summary(array $t): string
+{
+    $target = kcal_target();
+    $goal = $target ?? $t['planned'];
+    $pct = $goal > 0 ? (int) round($t['eaten'] / $goal * 100) : 0;
+    $tiles = '<div class="tile"><span>Eaten</span><b>' . kcal($t['eaten']) . '</b></div>'
+        . '<div class="tile"><span>Planned</span><b>' . kcal($t['planned']) . '</b></div>'
+        . ($target ? '<div class="tile"><span>Target</span><b>' . kcal($target) . '</b></div>' : '')
+        . '<div class="tile"><span>Logged</span><b>' . $t['logged'] . ' of ' . $t['items'] . '</b></div>';
+    $bar = $goal > 0
+        ? '<div class="meter" role="img" aria-label="' . $pct . '% of ' . ($target ? 'target' : 'planned') . '"><i style="width:' . min(100, $pct) . '%"></i></div>'
+          . '<p class="muted small">' . $pct . '% of ' . ($target ? 'the daily target' : 'the planned amount') . ($t['extras'] ? ' · includes ' . $t['extras'] . ' extra' . ($t['extras'] > 1 ? 's' : '') : '') . '</p>'
+        : '';
+    return '<section class="card daysum"><div class="sum"><span class="pill priv" title="Calories are never sent to the display">Admin only</span></div><div class="tiles">' . $tiles . '</div>' . $bar . '</section>';
+}
+
+/** The day page: one date's own meals, with logging. Used for Today and for /day/YYYY-MM-DD. */
+function day_page(string $date): never
+{
+    $today = today_str();
+    $isToday = $date === $today;
+    $dt = new DateTimeImmutable($date);
+    $prev = $dt->modify('-1 day')->format('Y-m-d');
+    $next = $dt->modify('+1 day')->format('Y-m-d');
+    $base = '/day/' . $date;
+
+    $nav = '<div class="daynav"><a class="btn" href="/day/' . $prev . '" aria-label="Previous day">‹</a>'
+        . '<form method="get" action="/day"><input type="date" name="d" id="day-picker" value="' . h($date) . '" aria-label="Go to date" onchange="this.form.submit()"></form>'
+        . '<a class="btn" href="/day/' . $next . '" aria-label="Next day">›</a>'
+        . ($isToday ? '' : '<a class="btn" href="/">Today</a>') . '</div>';
+    $head = '<div class="top"><div><h1>' . ($isToday ? 'Today' : h($dt->format('D j M'))) . '</h1><p class="muted">' . h(long_date($date)) . '</p></div>' . $nav . '</div>';
+
+    // Past dates are never filled in automatically, so history isn't invented.
+    $day = ($date >= $today) ? day_ensure($date) : day_get($date);
+    if (!$day) {
+        $body = $head . '<section class="card"><h2>No record for this day</h2><p class="muted">Nothing was tracked on this date. You can create it now from a template, for example to log it after the fact.</p>'
+            . '<form method="post" action="' . $base . '/template" class="add-row">' . csrf_field()
+            . '<select name="plan_id" id="day-template" aria-label="Template">' . plan_options(null) . '</select>'
+            . '<button class="btn solid" type="submit">Create day</button></form></section>';
+        page(long_date($date), $body, $isToday ? 'Today' : 'History');
+    }
+
+    $items = day_items($date);
+    $foodOpts = food_options();
+    $cards = '';
+    $jump = '';
+    foreach (slots() as $s) {
+        $list = $items[$s['key']] ?? [];
+        $planned = array_sum(array_map(fn($r) => $r['extra'] ? 0 : $r['kcal'], $list));
+        $eaten = array_sum(array_column($list, 'eaten_kcal'));
+        $rows = '';
+        foreach ($list as $it) {
+            $ib = $base . '/items/' . (int) $it['id'];
+            $seg = '';
+            foreach (['eaten' => '✓ Eaten', 'half' => '½ Half', 'skipped' => '✕ Skipped'] as $v => $lbl) {
+                $on = $it['status'] === $v;
+                $seg .= '<button class="seg-b' . ($on ? ' on' : '') . '" name="status" value="' . $v . '" aria-pressed="' . ($on ? 'true' : 'false') . '">' . $lbl . '</button>';
+            }
+            $rows .= '<li class="item' . ($it['status'] !== '' ? ' st-' . h($it['status']) : '') . '"><div class="item-main"><span>' . ((float) $it['quantity'] != 1.0 ? fmt_qty((float) $it['quantity']) . ' × ' : '') . h($it['name'])
+                . ($it['portion'] !== '' ? ' <span class="muted">' . h($it['portion']) . '</span>' : '')
+                . ($it['extra'] ? ' <span class="pill">Extra</span>' : '') . '</span>'
+                . '<span class="kc">' . number_format($it['kcal']) . '</span></div>'
+                . '<div class="item-actions"><form method="post" action="' . $ib . '/status" class="seg">' . csrf_field() . $seg . '</form>'
+                . '<details class="edit"><summary class="icon" title="Edit amount">Edit</summary><form method="post" action="' . $ib . '/update" class="inline">' . csrf_field()
+                . '<label>Qty<input type="number" name="quantity" step="0.25" min="0.25" value="' . h(fmt_qty((float) $it['quantity'])) . '"></label>'
+                . '<label>Portion<input name="portion" value="' . h($it['portion']) . '"></label>'
+                . '<button class="btn" type="submit">Save</button></form></details>'
+                . '<form method="post" action="' . $ib . '/delete">' . csrf_field() . '<button class="icon danger" title="Remove from this day" aria-label="Remove">Remove</button></form>'
+                . '</div></li>';
+        }
+        if ($rows === '') {
+            $rows = '<li class="muted small">Nothing planned.</li>';
+        }
+        $sk = h($s['key']);
+        $jump .= '<a href="#slot-' . $sk . '">' . h($s['label']) . ' <span>' . count($list) . '</span></a>';
+        $cards .= '<section class="slot" id="slot-' . $sk . '"><div class="sh"><b>' . h($s['label']) . ' · ' . h($s['time']) . '</b><span class="pill" title="Eaten / planned kcal">' . number_format($eaten) . ' / ' . number_format($planned) . '</span></div>'
+            . '<ul class="items">' . $rows . '</ul>'
+            . '<details class="adder"><summary class="btn">+ Add food</summary>'
+            . '<form method="post" action="' . $base . '/items" class="add">' . csrf_field()
+            . '<input type="hidden" name="slot_key" value="' . $sk . '">'
+            . '<select name="food_id" id="add-food-' . $sk . '" aria-label="Food">' . $foodOpts . '</select>'
+            . '<div class="add-row"><input type="number" name="quantity" id="add-qty-' . $sk . '" value="1" step="0.25" min="0.25" aria-label="Quantity" title="Quantity (multiplies calories)">'
+            . '<input name="portion" id="add-portion-' . $sk . '" placeholder="Portion (optional)" aria-label="Portion override"></div>'
+            . '<div class="add-row"><select name="as" id="add-as-' . $sk . '" aria-label="Add as"><option value="planned">Add to the plan</option><option value="extra">Extra, already eaten</option></select>'
+            . '<button class="btn solid" type="submit">Add</button></div>'
+            . new_food_fields($sk)
+            . '</form></details></section>';
+    }
+
+    $src = $day['plan_name'] !== '' ? '<b>' . h($day['plan_name']) . '</b>' : '<b>no template</b>';
+    $state = $day['follows_schedule']
+        ? 'Uses ' . $src . ' from the schedule. Template changes still apply until you change or log anything here.'
+        : 'Started from ' . $src . ', then changed here. Template changes no longer apply to this day.';
+    $tpl = '<details class="card fold"><summary><h2>Template &amp; note</h2></summary>'
+        . '<p class="muted small">' . $state . '</p>'
+        . '<form method="post" action="' . $base . '/template" class="grid-form">' . csrf_field()
+        . '<label class="span2">Replace this day\'s meals with<select name="plan_id" id="day-template">' . plan_options($day['plan_id'] !== null ? (int) $day['plan_id'] : null) . '</select></label>'
+        . '<label class="check span2" style="align-self:end"><input type="checkbox" name="confirm" required id="day-template-confirm"> Replace meals and clear what\'s logged</label>'
+        . '<div class="span"><button class="btn" type="submit">Use template</button></div></form>'
+        . (!$day['follows_schedule'] ? '<form method="post" action="' . $base . '/reset" class="danger-zone">' . csrf_field()
+            . '<label class="check"><input type="checkbox" required id="day-reset-confirm"> Clear changes and logging</label><button class="btn" type="submit">Go back to the schedule</button></form>' : '')
+        . '<form method="post" action="' . $base . '/note" class="grid-form">' . csrf_field()
+        . '<label class="span">Note on the display for this day<input name="note" id="day-note" maxlength="80" value="' . h($day['note']) . '" placeholder="Optional encouraging note"></label>'
+        . '<div class="span"><button class="btn" type="submit">Save note</button></div></form></details>';
+
+    $body = $head . day_summary(day_totals($date))
+        . (!$items ? '<div class="flash flash-warn">No meals for this day yet. Add foods below, or pick a template under Template &amp; note.</div>' : '')
+        . '<nav class="jump" aria-label="Meals">' . $jump . '</nav>'
+        . '<div class="slots">' . $cards . '</div>' . $tpl;
+    if ($isToday) {
+        $body .= '<details class="card fold" data-desktop-open><summary><h2>What the display shows</h2></summary><p class="muted small">Approximate preview. Calories and logging are never part of the display data.</p><div class="scroller">' . eink_html(display_payload()) . '</div></details>';
+    }
+    page($isToday ? 'Today' : long_date($date), $body, $isToday ? 'Today' : 'History');
+}
+
+// ---------- Today and individual days ----------
 
 if ($path === '/') {
-    $now = new DateTimeImmutable('now', tz());
-    $plan = plan_for_date($now);
-    $d = display_payload($now);
-    $body = '<div class="top"><div><h1>Today</h1><p class="muted">' . h($now->format('l j F Y, H:i')) . '</p></div></div>';
-    if ($plan) {
-        $items = plan_items((int) $plan['id']);
-        $total = array_sum(array_map(fn($l) => array_sum(array_column($l, 'kcal')), $items));
-        $src = $plan['source'] === 'override' ? 'date override' : 'weekly schedule';
-        $body .= '<div class="sum"><span>Plan: <a href="/plans/' . (int) $plan['id'] . '"><b>' . h($plan['name']) . '</b></a> <span class="muted">(from ' . $src . ')</span></span>'
-            . '<span class="pill priv" title="Calories are never sent to the display">Admin only</span> Day total <b>' . kcal($total) . '</b></div>';
-    } else {
-        $body .= '<div class="flash flash-warn">No plan is scheduled for today. <a href="/schedule">Set the schedule</a>.</div>';
+    day_page(today_str());
+}
+
+if ($path === '/day') {
+    $d = (string) ($_GET['d'] ?? '');
+    redirect(valid_date($d) ? '/day/' . $d : '/');
+}
+
+if (preg_match('#^/day/(\d{4}-\d{2}-\d{2})(?:/(.+))?$#', $path, $m)) {
+    $date = $m[1];
+    $action = $m[2] ?? '';
+    if (!valid_date($date)) {
+        redirect('/');
     }
-    $body .= '<h2>What the display shows</h2><p class="muted">Approximate preview. Calories are not part of the display data.</p><div class="scroller">' . eink_html($d) . '</div>';
-    page('Today', $body, 'Today');
+    $back = '/day/' . $date;
+    if ($method === 'POST') {
+        if ($action === 'template') {
+            $pid = (int) post('plan_id');
+            day_fill($date, $pid ?: null, false);
+            flash($pid ? 'Meals replaced from the template.' : 'Day cleared.');
+            redirect($back);
+        }
+        if ($action === 'reset') {
+            day_fill_from_schedule($date);
+            flash('This day follows the schedule again.');
+            redirect($back);
+        }
+        $day = day_get($date);
+        if (!$day) {
+            redirect($back);
+        }
+        if ($action === 'note') {
+            q('UPDATE days SET note = ? WHERE date = ?', [mb_substr(post('note'), 0, 80), $date]);
+            day_detach($date);
+            redirect($back);
+        }
+        if ($action === 'items') {
+            $slot = post('slot_key');
+            if (!in_array($slot, array_column(slots(), 'key'), true)) {
+                redirect($back);
+            }
+            $foodId = food_from_form();
+            $f = $foodId ? q('SELECT * FROM foods WHERE id = ?', [$foodId])->fetch() : null;
+            if (!$f) {
+                flash('Choose a food from the list, or fill in a new food.', 'err');
+                redirect($back . '#slot-' . $slot);
+            }
+            $qty = (float) str_replace(',', '.', post('quantity', '1'));
+            $extra = post('as') === 'extra';
+            $sort = (int) q('SELECT COALESCE(MAX(sort), 0) + 1 FROM day_items WHERE date = ? AND slot_key = ?', [$date, $slot])->fetchColumn();
+            q('INSERT INTO day_items (date, slot_key, food_id, name, calories, portion, quantity, status, extra, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$date, $slot, $foodId, $f['name'], (int) $f['calories'], post('portion') !== '' ? post('portion') : $f['portion'], $qty > 0 ? $qty : 1, $extra ? 'eaten' : '', $extra ? 1 : 0, $sort]);
+            day_detach($date);
+            redirect($back . '#slot-' . $slot);
+        }
+        if (preg_match('#^items/(\d+)/(status|update|delete)$#', $action, $im)) {
+            $item = q('SELECT * FROM day_items WHERE id = ? AND date = ?', [(int) $im[1], $date])->fetch();
+            if ($item) {
+                if ($im[2] === 'status') {
+                    $st = post('status');
+                    $st = array_key_exists($st, ITEM_STATUSES) && $st !== $item['status'] ? $st : '';
+                    q('UPDATE day_items SET status = ? WHERE id = ?', [$st, $item['id']]);
+                } elseif ($im[2] === 'update') {
+                    $qty = (float) str_replace(',', '.', post('quantity', '1'));
+                    q('UPDATE day_items SET quantity = ?, portion = ? WHERE id = ?', [$qty > 0 ? $qty : 1, post('portion'), $item['id']]);
+                } else {
+                    q('DELETE FROM day_items WHERE id = ?', [$item['id']]);
+                }
+                day_detach($date);
+            }
+            redirect($back . '#slot-' . ($item['slot_key'] ?? ''));
+        }
+        redirect($back);
+    }
+    if ($action !== '') {
+        redirect($back);
+    }
+    day_page($date);
+}
+
+// ---------- History ----------
+
+/** Daily eaten (bars), planned (tick) and target (dashed line) as an inline SVG. */
+function history_chart(array $dates, array $totals, ?int $target, int $W = 820, int $H = 260, string $cls = ''): string
+{
+    $n = count($dates); $L = 48; $R = 12; $T = 14; $B = 30;
+    $pw = $W - $L - $R; $ph = $H - $T - $B;
+    $max = max([$target ?? 0, 100, ...array_map(fn($t) => max($t['eaten'], $t['planned']), $totals)]);
+    $step = [100, 250, 500, 1000][array_key_last(array_filter([100, 250, 500, 1000], fn($s) => $max / $s >= 3)) ?? 0];
+    $top = (int) (ceil($max * 1.08 / $step) * $step);
+    $y = fn(float $v) => $T + $ph - $v / $top * $ph;
+    $colW = $pw / $n;
+    $barW = max(3, min(28, $colW - 2));
+    $svg = '';
+    for ($v = 0; $v <= $top; $v += $step) {
+        $yy = round($y($v), 1);
+        $svg .= '<line class="grid" x1="' . $L . '" x2="' . ($W - $R) . '" y1="' . $yy . '" y2="' . $yy . '"/>'
+            . '<text class="ax" x="' . ($L - 6) . '" y="' . ($yy + 4) . '" text-anchor="end">' . number_format($v) . '</text>';
+    }
+    $labelEvery = (int) ceil($n / ($W < 500 ? 5 : 10));
+    foreach ($dates as $i => $d) {
+        $cx = $L + $colW * ($i + 0.5);
+        $x0 = round($cx - $barW / 2, 1);
+        $dt = new DateTimeImmutable($d);
+        $t = $totals[$d] ?? null;
+        if ($t) {
+            if ($t['eaten'] > 0) {
+                $yt = $y($t['eaten']);
+                $h = $T + $ph - $yt;
+                $r = min(4, $barW / 2, $h);
+                $svg .= '<path class="bar" d="M' . $x0 . ',' . ($T + $ph) . 'V' . round($yt + $r, 1) . 'q0,-' . $r . ' ' . $r . ',-' . $r . 'h' . round($barW - 2 * $r, 1) . 'q' . $r . ',0 ' . $r . ',' . $r . 'V' . ($T + $ph) . 'Z"/>';
+            }
+            if ($t['planned'] > 0) {
+                $yp = round($y($t['planned']), 1);
+                $svg .= '<line class="plan" x1="' . round($x0 - 2, 1) . '" x2="' . round($x0 + $barW + 2, 1) . '" y1="' . $yp . '" y2="' . $yp . '"/>';
+            }
+        }
+        if (($i % $labelEvery === 0 && $n - 1 - $i >= $labelEvery / 2) || $i === $n - 1) {
+            $svg .= '<text class="ax" x="' . round($cx, 1) . '" y="' . ($H - 10) . '" text-anchor="middle">' . $dt->format($n > 14 ? 'j M' : 'D j') . '</text>';
+        }
+        $tip = $dt->format('D j M') . ': ' . ($t ? 'eaten ' . number_format($t['eaten']) . ' kcal, planned ' . number_format($t['planned']) . ' kcal, logged ' . $t['logged'] . ' of ' . $t['items'] : 'not tracked');
+        $svg .= '<a href="/day/' . $d . '"><rect class="hit" x="' . round($L + $colW * $i, 1) . '" y="' . $T . '" width="' . round($colW, 1) . '" height="' . $ph . '"><title>' . h($tip) . '</title></rect></a>';
+    }
+    if ($target) {
+        $yt = round($y($target), 1);
+        $svg .= '<line class="target" x1="' . $L . '" x2="' . ($W - $R) . '" y1="' . $yt . '" y2="' . $yt . '"/>'
+            . '<text class="ax tl" x="' . ($W - $R) . '" y="' . ($yt - 5) . '" text-anchor="end">Target ' . number_format($target) . '</text>';
+    }
+    $svg .= '<line class="base" x1="' . $L . '" x2="' . ($W - $R) . '" y1="' . ($T + $ph) . '" y2="' . ($T + $ph) . '"/>';
+    return '<svg class="chart' . $cls . '" viewBox="0 0 ' . $W . ' ' . $H . '" role="img" aria-label="Calories eaten and planned per day">' . $svg . '</svg>';
+}
+
+if ($path === '/history') {
+    $range = (int) ($_GET['range'] ?? 30);
+    $range = in_array($range, [7, 14, 30, 90], true) ? $range : 30;
+    $end = new DateTimeImmutable(today_str());
+    $start = $end->modify('-' . ($range - 1) . ' days');
+    $dates = [];
+    for ($d = $start; $d <= $end; $d = $d->modify('+1 day')) {
+        $dates[] = $d->format('Y-m-d');
+    }
+    $totals = days_totals($dates[0], end($dates));
+    $target = kcal_target();
+    $logged = array_filter($totals, fn($t) => $t['logged'] > 0);
+    $avg = fn(array $rows, string $k) => $rows ? (int) round(array_sum(array_column($rows, $k)) / count($rows)) : 0;
+
+    $chips = '';
+    foreach ([7, 14, 30, 90] as $r) {
+        $chips .= '<a href="/history?range=' . $r . '"' . ($r === $range ? ' class="on" aria-current="true"' : '') . '>' . $r . ' days</a>';
+    }
+    $tiles = '<div class="tile"><span>Days logged</span><b>' . count($logged) . ' of ' . $range . '</b></div>'
+        . '<div class="tile"><span>Average eaten</span><b>' . ($logged ? kcal($avg($logged, 'eaten')) : '–') . '</b><small>on logged days</small></div>'
+        . '<div class="tile"><span>Average planned</span><b>' . ($totals ? kcal($avg($totals, 'planned')) : '–') . '</b></div>'
+        . ($target ? '<div class="tile"><span>Target</span><b>' . kcal($target) . '</b></div>' : '');
+
+    $tr = '';
+    foreach (array_reverse($dates) as $d) {
+        $t = $totals[$d] ?? null;
+        $dt = new DateTimeImmutable($d);
+        if (!$t) {
+            $tr .= '<tr class="untracked"><td class="title"><a href="/day/' . $d . '">' . h($dt->format('D j M')) . '</a></td><td colspan="5" class="muted">Not tracked</td></tr>';
+            continue;
+        }
+        $goal = $target ?? $t['planned'];
+        $tr .= '<tr><td class="title"><a href="/day/' . $d . '">' . h($dt->format('D j M')) . '</a></td>'
+            . '<td data-label="Template">' . ($t['plan_name'] !== '' ? h($t['plan_name']) : '<span class="muted">–</span>') . (!$t['follows_schedule'] ? ' <span class="muted small">(changed)</span>' : '') . '</td>'
+            . '<td class="n" data-label="Planned">' . number_format($t['planned']) . '</td>'
+            . '<td class="n" data-label="Eaten">' . ($t['logged'] ? number_format($t['eaten']) : '<span class="muted">–</span>') . '</td>'
+            . '<td class="n" data-label="' . ($target ? 'Of target' : 'Of plan') . '">' . ($t['logged'] && $goal ? (int) round($t['eaten'] / $goal * 100) . '%' : '<span class="muted">–</span>') . '</td>'
+            . '<td class="n" data-label="Logged">' . $t['logged'] . ' / ' . $t['items'] . ($t['extras'] ? ' <span class="muted small">+' . $t['extras'] . ' extra</span>' : '') . '</td></tr>';
+    }
+
+    $body = '<div class="top"><div><h1>History</h1><p class="muted">Daily calories, admin only. Select a day to see or change it.</p></div></div>'
+        . '<nav class="jump chips" aria-label="Range">' . $chips . '</nav>'
+        . '<div class="tiles">' . $tiles . '</div>'
+        . '<section class="card"><div class="legend"><span><i class="sw bar"></i>Eaten</span><span><i class="sw plan"></i>Planned</span>' . ($target ? '<span><i class="sw target"></i>Target</span>' : '<a href="/settings#kcal-target" class="small">Set a daily target</a>') . '</div>'
+        . history_chart($dates, $totals, $target, 820, 260, ' wide') . history_chart($dates, $totals, $target, 360, 240, ' narrow') . '</section>'
+        . '<div class="scroller"><table class="list cards"><thead><tr><th>Date</th><th>Template</th><th class="n">Planned</th><th class="n">Eaten</th><th class="n">' . ($target ? 'Of target' : 'Of plan') . '</th><th class="n">Logged</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
+    page('History', $body, 'History');
 }
 
 // ---------- Foods ----------
@@ -220,8 +537,10 @@ if (preg_match('#^/foods/(\d+)(/delete)?$#', $path, $m)) {
             flash('Give the food a name.', 'err');
             redirect("/foods/$id");
         }
+        $new = ['name' => $name, 'calories' => max(0, (int) post('calories', '0')), 'portion' => post('portion')];
         q('UPDATE foods SET name = ?, calories = ?, portion = ?, notes = ? WHERE id = ?',
-            [$name, max(0, (int) post('calories', '0')), post('portion'), post('notes'), $id]);
+            [$new['name'], $new['calories'], $new['portion'], post('notes'), $id]);
+        days_apply_food_edit($id, $f, $new);
         flash('Food saved.');
         redirect('/foods');
     }
@@ -269,15 +588,15 @@ if ($path === '/plans') {
     if ($tr === '') {
         $tr = '<tr><td colspan="4" class="muted">No plans yet. Create one above.</td></tr>';
     }
-    $body = '<div class="top"><h1>Meal plans</h1></div>'
-        . '<p class="muted">A plan is one day of meals. Assign plans to weekdays on the Schedule page.</p>'
+    $body = '<div class="top"><h1>Templates</h1></div>'
+        . '<p class="muted">A template is one day of meals. Assign templates to weekdays on the <a href="/schedule">Schedule</a>. Each day gets its own copy, which you can change and log on Today without touching the template.</p>'
         . '<form method="post" action="/plans" class="card grid-form">' . csrf_field()
-        . '<h2 class="span">New plan</h2>'
+        . '<h2 class="span">New template</h2>'
         . '<label class="span2">Name<input name="name" id="plan-name" required placeholder="e.g. School day A"></label>'
         . '<label class="span2">Note shown on the display <span class="muted">(optional)</span><input name="note" id="plan-note" maxlength="80" placeholder="e.g. You\'re doing brilliantly."></label>'
-        . '<div class="span"><button class="btn solid" type="submit">Create plan</button></div></form>'
-        . '<div class="scroller"><table class="list cards"><thead><tr><th>Plan</th><th>Items</th><th class="n">kcal / day</th><th>Weekdays</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
-    page('Plans', $body, 'Plans');
+        . '<div class="span"><button class="btn solid" type="submit">Create template</button></div></form>'
+        . '<div class="scroller"><table class="list cards"><thead><tr><th>Template</th><th>Items</th><th class="n">kcal / day</th><th>Weekdays</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
+    page('Plans', $body, 'Templates');
 }
 
 if (preg_match('#^/plans/(\d+)/preview$#', $path, $m)) {
@@ -286,7 +605,7 @@ if (preg_match('#^/plans/(\d+)/preview$#', $path, $m)) {
     $d = display_payload(null, $p);
     page('Preview', '<div class="top"><h1>Display preview: ' . h($p['name']) . '</h1><a class="btn" href="/plans/' . (int) $p['id'] . '">Back to plan</a></div>'
         . '<p class="muted">Shown as it would look right now. No calorie data is included.</p><div class="scroller">' . eink_html($d) . '</div>'
-        . '<details><summary>Raw display data</summary><pre class="code">' . h(json_encode($d, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) . '</pre></details>', 'Plans');
+        . '<details><summary>Raw display data</summary><pre class="code">' . h(json_encode($d, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) . '</pre></details>', 'Templates');
 }
 
 if (preg_match('#^/plans/(\d+)/duplicate$#', $path, $m) && $method === 'POST') {
@@ -428,7 +747,7 @@ if (preg_match('#^/plans/(\d+)$#', $path, $m)) {
         . '<div class="slots">' . $cards . '</div>'
         . '<form method="post" action="/plans/' . (int) $p['id'] . '/delete" class="danger-zone">' . csrf_field()
         . '<label class="check"><input type="checkbox" required id="confirm-delete"> Yes, delete this plan</label> <button class="btn danger" type="submit">Delete plan</button></form>';
-    page($p['name'], $body, 'Plans');
+    page($p['name'], $body, 'Templates');
 }
 
 // ---------- Schedule ----------
@@ -511,6 +830,7 @@ if ($path === '/settings' && $method === 'POST') {
         }
         set_setting('display_title', post('display_title') ?: 'Meal Plan');
         set_setting('show_portions', isset($_POST['show_portions']) ? '1' : '0');
+        set_setting('kcal_target', (string) max(0, (int) post('kcal_target', '0')));
         // Weather location: a new place name is looked up with Open-Meteo's free geocoder.
         $place = post('weather_place');
         if ($place === '') {
@@ -582,6 +902,8 @@ if ($path === '/settings') {
         . '<label class="span2">Weather for <span class="muted">(leave empty to hide)</span><input name="weather_place" id="weather-place" value="' . h(setting('weather_place', '')) . '" placeholder="Gamlingay"></label>'
         . '<p class="span2 muted small" style="align-self:end">' . (($w = weather()) ? 'Now: ' . h($w['text']) . '<br>' : '') . 'Forecast from Open-Meteo. Location ' . h(setting('weather_lat')) . ', ' . h(setting('weather_lon')) . '</p>'
         . '<label class="check span"><input type="checkbox" name="show_portions" id="show-portions"' . (setting('show_portions') === '1' ? ' checked' : '') . '> Show portions on the display</label>'
+        . '<label class="span2">Daily calorie target <span class="muted">(admin only, optional)</span><input type="number" name="kcal_target" id="kcal-target" min="0" step="10" inputmode="numeric" value="' . (kcal_target() ?? '') . '" placeholder="e.g. 2200"></label>'
+        . '<p class="span2 muted small" style="align-self:end">Shown on Today and as a line on the History chart. Leave empty for none.</p>'
         . '<div class="span"><h3>Meals and times</h3><p class="muted small">The display highlights a meal from its start time until the next meal starts.</p><div class="slot-grid">' . $slotRows . '</div></div>'
         . '<div class="span"><button class="btn solid" type="submit">Save settings</button></div></form>'
         . '<section class="card"><h2>larapaper connection</h2><p class="muted">Use this as the polling URL of the Meal Plan plugin in larapaper. It returns meal names and portions only, never calories.</p>'
