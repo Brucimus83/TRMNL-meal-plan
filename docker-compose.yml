@@ -3,14 +3,29 @@ services:
     build: .
     image: trmnl-meal-plan:latest
     container_name: trmnl-meal-plan
-    ports:
-      - "4568:80"
+    # No published port: browsers reach it through the HTTPS front door below,
+    # larapaper reaches it directly at http://trmnl-meal-plan on the shared network.
     environment:
       - TZ=Europe/London
-      # Base URL shown on the Settings page for the larapaper polling URL
-      - PUBLIC_URL=http://meals.local:4568
+      # Base URL shown on the Settings page
+      - PUBLIC_URL=https://meals.local:4568
     volumes:
       - mealplan_data:/data
+    networks:
+      - larapaper
+    restart: unless-stopped
+
+  # HTTPS on port 4568 with a certificate from Caddy's local CA (home network only).
+  # Plain http:// on the same port redirects to https://. Trust page: /trust
+  https:
+    image: caddy:2.8.4-alpine
+    container_name: meals-https
+    ports:
+      - "4568:4568"
+    volumes:
+      - ./deploy/https:/etc/caddy:ro
+      - ./deploy/https/site:/srv:ro
+      - meals_caddy_data:/data
     networks:
       - larapaper
     restart: unless-stopped
@@ -30,6 +45,8 @@ services:
 
 volumes:
   mealplan_data:
+    external: true
+  meals_caddy_data:
     external: true
 
 networks:

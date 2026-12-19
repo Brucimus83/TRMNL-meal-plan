@@ -29,29 +29,43 @@ docs/                  plan and mockups
 
 ## Run it
 
-With Docker Compose:
+With Docker Compose (create the external volumes once with `docker volume create mealplan_data` and `docker volume create meals_caddy_data`):
 
 ```bash
 docker compose up -d --build
 ```
 
-Or plain Docker (how it runs on the NAS, attached to larapaper's network so larapaper can reach it by name):
+Or plain Docker, which is how it runs on the NAS. The app has no published port; the HTTPS front door owns port 4568, and both join larapaper's network so larapaper can reach the app by name:
 
 ```bash
 docker build -t trmnl-meal-plan:latest .
 docker run -d --name trmnl-meal-plan --restart unless-stopped \
-  --network larapaper_default -p 4568:80 \
-  -e TZ=Europe/London -e PUBLIC_URL=http://meals.local:4568 \
+  --network larapaper_default \
+  -e TZ=Europe/London -e PUBLIC_URL=https://meals.local:4568 \
   -v mealplan_data:/data trmnl-meal-plan:latest
+
+docker run -d --name meals-https --restart unless-stopped \
+  --network larapaper_default -p 4568:4568 \
+  -v $PWD/deploy/https:/etc/caddy:ro -v $PWD/deploy/https/site:/srv:ro \
+  -v meals_caddy_data:/data caddy:2.8.4-alpine
 ```
 
-Open `http://meals.local:4568` (or `http://<server>:4568`), set the admin password, then add foods, build plans and set the schedule. Data lives in the `mealplan_data` volume (`/data/mealplan.sqlite`).
+Open `https://meals.local:4568`, set the admin password, then add foods, build plans and set the schedule. Data lives in the `mealplan_data` volume (`/data/mealplan.sqlite`).
+
+## HTTPS (home network only)
+
+`deploy/https` runs [Caddy](https://caddyserver.com) in front of the app on port 4568:
+
+- Certificates come from Caddy's own local certificate authority (`tls internal`). Nothing is requested from the internet. The CA lives in the `meals_caddy_data` volume, so keep that volume or devices will need to trust a new CA.
+- Plain `http://` on the same port redirects to `https://`, so old links keep working.
+- Each device trusts the CA once. Open `https://meals.local:4568/trust` (accept the one-time warning), download the certificate and follow the steps for that device. On iPhone you must also switch it on under Settings → General → About → Certificate Trust Settings.
+- Edit `deploy/https/Caddyfile` to add names, then `docker restart meals-https`.
 
 ## Local names (home Wi-Fi only)
 
 `deploy/local-names` is a tiny container that asks the NAS's own avahi-daemon to announce extra mDNS names, so devices on the home network can use:
 
-- `http://meals.local:4568` for Meal Plan Board
+- `https://meals.local:4568` for Meal Plan Board
 - `http://trmnl.local:4567` for larapaper
 
 mDNS names only resolve on the local network; nothing is published to the internet. Change `NAMES` or `IP` to suit.

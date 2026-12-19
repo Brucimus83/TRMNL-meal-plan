@@ -1,0 +1,43 @@
+# HTTPS front door for Meal Plan Board on the home network.
+# - Certificates come from Caddy's own local CA ("tls internal"); nothing is requested from the internet.
+# - Plain http:// requests on the same port are redirected to https://.
+# - Trust the CA once per device: open https://meals.local:4568/trust
+{
+	auto_https disable_redirects
+	skip_install_trust
+	default_sni 192.168.1.139
+	servers :4568 {
+		listener_wrappers {
+			http_redirect
+			tls
+		}
+	}
+	pki {
+		ca local {
+			name "Meal Plan Board Home CA"
+		}
+	}
+}
+
+https://meals.local:4568, https://192.168.1.139:4568, https://localhost:4568 {
+	tls internal
+
+	# Root certificate for devices to install
+	handle /ca.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition "attachment; filename=meal-plan-home-ca.crt"
+		file_server
+	}
+
+	handle /trust {
+		root * /srv
+		rewrite * /trust.html
+		file_server
+	}
+
+	handle {
+		reverse_proxy trmnl-meal-plan:80
+	}
+}

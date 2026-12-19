@@ -526,7 +526,8 @@ if ($path === '/settings' && $method === 'POST') {
 }
 
 if ($path === '/settings') {
-    $base = (getenv('PUBLIC_URL') ?: ((isset($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST']));
+    // larapaper polls the app directly on the Docker network, not through HTTPS.
+    $base = getenv('FEED_BASE_URL') ?: 'http://trmnl-meal-plan';
     $feed = rtrim($base, '/') . '/api/today?token=' . setting('api_token');
     $slotRows = '';
     foreach (slots() as $s) {
