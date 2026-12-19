@@ -79,7 +79,7 @@ function migrate(PDO $pdo): void
     if (setting('api_token') === null) {
         set_setting('api_token', bin2hex(random_bytes(16)), $pdo);
     }
-    foreach (['timezone' => getenv('TZ') ?: 'Europe/London', 'display_title' => 'Meal Plan', 'show_portions' => '1'] as $k => $v) {
+    foreach (['timezone' => getenv('TZ') ?: 'Europe/London', 'display_title' => 'Meal Plan', 'show_portions' => '1', 'weather_place' => 'Gamlingay', 'weather_lat' => '52.156', 'weather_lon' => '-0.191'] as $k => $v) {
         if (setting($k, null, $pdo) === null) {
             set_setting($k, $v, $pdo);
         }

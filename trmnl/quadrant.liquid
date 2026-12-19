@@ -15,4 +15,5 @@
 </div>
 <div class="title_bar">
   <span class="title">{{ title }}</span>
+  {% if weather %}<span class="instance">{{ weather.temp }}° {{ weather.summary }}</span>{% endif %}
 </div>

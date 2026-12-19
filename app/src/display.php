@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/weather.php';
+
 function fmt_qty(float $q): string
 {
     return rtrim(rtrim(number_format($q, 2, '.', ''), '0'), '.');
@@ -67,6 +69,7 @@ function display_payload(?DateTimeImmutable $now = null, ?array $planOverride = 
         'date_long' => $now->format('l j F'),
         'date_short' => $now->format('D j M'),
         'updated_at' => $hm,
+        'weather' => weather(),
         'current' => $nowIdx !== null ? $meals[$nowIdx] : null,
         'next' => $nextIdx !== null ? $meals[$nextIdx] : null,
         'meals' => $meals,

@@ -20,7 +20,8 @@ function eink_html(array $d): string
     if (!$d['has_plan']) {
         $cards = '<div class="empty">No plan scheduled for today</div>';
     }
-    $note = $d['note'] !== '' ? '<span class="note">' . h($d['note']) . '</span>' : '';
+    $note = $d['note'] !== '' ? ' · <span class="note">' . h($d['note']) . '</span>' : '';
+    $wx = !empty($d['weather']) ? '<b class="wx">' . h($d['weather']['place'] . ' · ' . $d['weather']['text']) . '</b>' : '';
     return '<div class="fit"><div class="device"><div class="eink"><div class="grid">' . $cards . '</div>'
-        . '<div class="titlebar"><b>' . h($d['title']) . '</b><span>' . h($d['date_long']) . '</span><span class="sp"></span>' . $note . '</div></div></div></div>';
+        . '<div class="titlebar"><b>' . h($d['title']) . '</b><span class="bar">' . h($d['date_long']) . $note . '</span><span class="sp"></span>' . $wx . '</div></div></div></div>';
 }

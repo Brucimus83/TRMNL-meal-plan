@@ -13,6 +13,7 @@ See [docs/plan-and-mockups.html](docs/plan-and-mockups.html) for the plan and e-
 - Plans: one day of meals each. Add foods per slot with a quantity (multiplies calories) and an optional portion override. Reorder, edit, duplicate.
 - Schedule: a plan per weekday, plus date overrides for holidays or changes from the dietitian.
 - Per-plan or per-day encouraging note shown on the display.
+- Local weather in the bottom bar (now, high/low, chance of rain) from Open-Meteo, no API key needed. Set the place in Settings (default Gamlingay).
 - Display highlights the current meal in reverse and marks the next one; past meals get a dashed border.
 - Full, half-horizontal, half-vertical and quadrant layouts for larapaper mashups.
 - Password-protected admin; the display feed uses a separate token you can rotate.

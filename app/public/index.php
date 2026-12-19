@@ -511,6 +511,21 @@ if ($path === '/settings' && $method === 'POST') {
         }
         set_setting('display_title', post('display_title') ?: 'Meal Plan');
         set_setting('show_portions', isset($_POST['show_portions']) ? '1' : '0');
+        // Weather location: a new place name is looked up with Open-Meteo's free geocoder.
+        $place = post('weather_place');
+        if ($place === '') {
+            set_setting('weather_place', '');
+        } elseif ($place !== setting('weather_place', '')) {
+            $geo = json_decode((string) @file_get_contents('https://geocoding-api.open-meteo.com/v1/search?' . http_build_query(['name' => $place, 'count' => 1, 'language' => 'en']), false, stream_context_create(['http' => ['timeout' => 5]])), true);
+            $hit = $geo['results'][0] ?? null;
+            if (!$hit) {
+                flash("Couldn't find “{$place}”. Try adding the county, or a nearby town.", 'err');
+                redirect('/settings');
+            }
+            set_setting('weather_place', $place);
+            set_setting('weather_lat', (string) $hit['latitude']);
+            set_setting('weather_lon', (string) $hit['longitude']);
+        }
         foreach (slots() as $s) {
             $label = trim((string) ($_POST['slot_label'][$s['key']] ?? ''));
             $time = (string) ($_POST['slot_time'][$s['key']] ?? '');
@@ -564,6 +579,8 @@ if ($path === '/settings') {
         . '<h2 class="span">Display</h2>'
         . '<label>Title on display<input name="display_title" id="display-title" value="' . h(setting('display_title')) . '"></label>'
         . '<label>Timezone<input name="timezone" id="timezone" value="' . h(setting('timezone')) . '" placeholder="Europe/London"></label>'
+        . '<label class="span2">Weather for <span class="muted">(leave empty to hide)</span><input name="weather_place" id="weather-place" value="' . h(setting('weather_place', '')) . '" placeholder="Gamlingay"></label>'
+        . '<p class="span2 muted small" style="align-self:end">' . (($w = weather()) ? 'Now: ' . h($w['text']) . '<br>' : '') . 'Forecast from Open-Meteo. Location ' . h(setting('weather_lat')) . ', ' . h(setting('weather_lon')) . '</p>'
         . '<label class="check span"><input type="checkbox" name="show_portions" id="show-portions"' . (setting('show_portions') === '1' ? ' checked' : '') . '> Show portions on the display</label>'
         . '<div class="span"><h3>Meals and times</h3><p class="muted small">The display highlights a meal from its start time until the next meal starts.</p><div class="slot-grid">' . $slotRows . '</div></div>'
         . '<div class="span"><button class="btn solid" type="submit">Save settings</button></div></form>'

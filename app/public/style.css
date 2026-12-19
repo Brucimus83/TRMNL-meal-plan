@@ -196,3 +196,4 @@ details.newfood > summary { color: var(--accent); cursor: pointer; padding: 6px 
   .device { padding: 10px; border-radius: 10px; }
 }
 details.fold:not([open]) { gap: 0; }
+.eink .titlebar .bar { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .eink .titlebar .wx { white-space: nowrap; }
