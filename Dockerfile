@@ -17,3 +17,5 @@ VOLUME ["/data"]
 EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=5s CMD php -r 'exit(@file_get_contents("http://localhost/health") ? 0 : 1);'
+
+CMD ["/var/www/app/bin/start.sh"]

@@ -5,6 +5,7 @@ require __DIR__ . '/../src/db.php';
 require __DIR__ . '/../src/http.php';
 require __DIR__ . '/../src/display.php';
 require __DIR__ . '/../src/preview.php';
+require __DIR__ . '/../src/push.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $path = rtrim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/') ?: '/';
@@ -37,6 +38,16 @@ session_start();
 
 if ($method === 'POST') {
     check_csrf();
+    // After any admin change (food, plan, schedule, settings), send the display data to
+    // larapaper if what today's screen shows has changed. Runs after the page is handled.
+    if (is_logged_in()) {
+        register_shutdown_function(function (): void {
+            try {
+                push_display();
+            } catch (Throwable) {
+            }
+        });
+    }
 }
 
 $needsSetup = setting('admin_password_hash') === null;
@@ -518,6 +529,19 @@ if ($path === '/settings' && $method === 'POST') {
             set_setting('admin_password_hash', password_hash($p, PASSWORD_DEFAULT));
             flash('Password changed.');
         }
+    } elseif ($action === 'push') {
+        $url = post('webhook_url');
+        if ($url !== '' && !preg_match('#^https?://#', $url)) {
+            flash('The webhook URL must start with http:// or https://.', 'err');
+            redirect('/settings');
+        }
+        set_setting('webhook_url', $url);
+        if ($url === '') {
+            flash('Instant updates turned off. larapaper will poll every 15 minutes instead.');
+        } else {
+            $r = push_display(true);
+            flash($r['status'] === 'sent' ? 'Saved and sent to larapaper. The screen updates the next time the TRMNL wakes.' : 'Saved, but sending failed: ' . ($r['error'] ?? 'unknown error'), $r['status'] === 'sent' ? 'ok' : 'err');
+        }
     } elseif ($action === 'token') {
         set_setting('api_token', bin2hex(random_bytes(16)));
         flash('New display token created. Update the polling URL in larapaper.', 'warn');
@@ -546,6 +570,12 @@ if ($path === '/settings') {
         . '<section class="card"><h2>larapaper connection</h2><p class="muted">Use this as the polling URL of the Meal Plan plugin in larapaper. It returns meal names and portions only, never calories.</p>'
         . '<pre class="code">' . h($feed) . '</pre>'
         . '<form method="post">' . csrf_field() . '<input type="hidden" name="action" value="token"><button class="btn" type="submit">Create a new token</button> <span class="muted small">The old URL stops working straight away.</span></form></section>'
+        . '<form method="post" class="card grid-form">' . csrf_field() . '<input type="hidden" name="action" value="push">'
+        . '<h2 class="span">Instant screen updates</h2>'
+        . '<p class="muted span">When this is set, changes to foods, plans and the schedule are sent to larapaper straight away, and again at each meal\'s start time so the Now highlight moves on time. The TRMNL shows them the next time it wakes.</p>'
+        . '<label class="span">larapaper webhook URL<input name="webhook_url" id="webhook-url" value="' . h(setting('webhook_url', '')) . '" placeholder="http://larapaper-app-1:8080/api/custom_plugins/…"></label>'
+        . '<p class="small span">' . (setting('webhook_url', '') === '' ? '<span class="muted">Off.</span>' : 'Last sent: <b>' . h(setting('push_last_ok', '') ?: 'never') . '</b>' . (setting('push_last_error', '') !== '' ? '<br><span style="color:var(--err)">Last problem: ' . h(setting('push_last_error')) . '</span>' : '')) . '</p>'
+        . '<div class="span"><button class="btn solid" type="submit">Save and send now</button></div></form>'
         . '<form method="post" class="card grid-form">' . csrf_field() . '<input type="hidden" name="action" value="password">'
         . '<h2 class="span">Change admin password</h2>'
         . '<label class="span2">Current password<input type="password" name="current" id="pw-current" required autocomplete="current-password"></label>'

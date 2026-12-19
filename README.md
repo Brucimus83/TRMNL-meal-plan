@@ -95,6 +95,18 @@ Rebuild the ZIP after editing templates:
 cd trmnl && zip -r ../dist/meal-plan-recipe.zip settings.yml *.liquid
 ```
 
+## Instant screen updates (webhook)
+
+With the plugin set to the **webhook** strategy in larapaper, Meal Plan Board pushes the display data to
+`http://larapaper-app-1:8080/api/custom_plugins/<plugin uuid>` (set under **Settings → Instant screen updates**):
+
+- straight after any save in the admin (foods, plans, schedule, settings), if what today's screen shows has changed,
+- at each meal's start time and at midnight, so the Now/Next highlight moves on time (a scheduler in the container checks every minute),
+- once an hour regardless, in case larapaper lost its data.
+
+Larapaper clears its cached image when the data changes, so the TRMNL shows the update the next time it wakes. How soon that is depends on the device's refresh rate in larapaper (15 minutes by default). The payload is the same calorie-free data as the polling feed.
+
+Leave the webhook URL empty to go back to polling (switch the plugin back to **polling** in larapaper too).
 ## Feed
 
 `GET /api/today?token=…` (or `Authorization: Bearer …`) returns:
