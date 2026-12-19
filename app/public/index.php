@@ -166,24 +166,24 @@ if ($path === '/foods') {
         FROM foods f WHERE f.name LIKE ? ORDER BY f.name COLLATE NOCASE', ['%' . $search . '%'])->fetchAll();
     $tr = '';
     foreach ($rows as $f) {
-        $tr .= '<tr><td><a href="/foods/' . (int) $f['id'] . '">' . h($f['name']) . '</a>'
+        $tr .= '<tr><td class="title"><a href="/foods/' . (int) $f['id'] . '">' . h($f['name']) . '</a>'
             . ($f['notes'] !== '' ? '<div class="muted small">' . h($f['notes']) . '</div>' : '') . '</td>'
-            . '<td>' . h($f['portion']) . '</td><td class="n">' . number_format((int) $f['calories']) . '</td>'
-            . '<td>' . ((int) $f['used'] ? (int) $f['used'] . ' plan' . ((int) $f['used'] > 1 ? 's' : '') : '<span class="muted">Unused</span>') . '</td></tr>';
+            . '<td data-label="Portion">' . ($f['portion'] !== '' ? h($f['portion']) : '<span class="muted">–</span>') . '</td><td class="n" data-label="kcal">' . number_format((int) $f['calories']) . '</td>'
+            . '<td data-label="Used in">' . ((int) $f['used'] ? (int) $f['used'] . ' plan' . ((int) $f['used'] > 1 ? 's' : '') : '<span class="muted">Unused</span>') . '</td></tr>';
     }
     if ($tr === '') {
-        $tr = '<tr><td colspan="4" class="muted">' . ($search ? 'No foods match that search.' : 'No foods yet. Add the first one above.') . '</td></tr>';
+        $tr = '<tr><td colspan="4" class="muted">' . ($search ? 'No foods match that search.' : 'No foods yet. Use Add a food above.') . '</td></tr>';
     }
     $body = '<div class="top"><h1>Food library</h1></div>'
-        . '<form method="post" action="/foods" class="card grid-form">' . csrf_field()
-        . '<h2 class="span">Add a food</h2>'
+        . '<details class="card fold"' . ($rows || $search ? ' data-desktop-open' : ' open') . '><summary><h2>Add a food</h2></summary>'
+        . '<form method="post" action="/foods" class="grid-form">' . csrf_field()
         . '<label class="span2">Name<input name="name" id="food-name" required placeholder="e.g. Granola with whole milk"></label>'
         . '<label>Default portion<input name="portion" id="food-portion" placeholder="e.g. 1 bowl"></label>'
         . '<label>Calories (per portion)<input type="number" name="calories" id="food-calories" min="0" step="1" inputmode="numeric" placeholder="410"></label>'
         . '<label class="span2">Notes <span class="muted">(admin only)</span><input name="notes" id="food-notes" placeholder="Brand, recipe, swaps…"></label>'
-        . '<div class="span"><button class="btn solid" type="submit">Add food</button></div></form>'
+        . '<div class="span"><button class="btn solid" type="submit">Add food</button></div></form></details>'
         . '<form method="get" class="searchbar"><input type="search" name="q" id="food-search" value="' . h($search) . '" placeholder="Search foods"><button class="btn" type="submit">Search</button></form>'
-        . '<div class="scroller"><table class="list"><thead><tr><th>Name</th><th>Default portion</th><th class="n">kcal</th><th>Used in</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
+        . '<div class="scroller"><table class="list cards"><thead><tr><th>Name</th><th>Default portion</th><th class="n">kcal</th><th>Used in</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
     page('Foods', $body, 'Foods');
 }
 
@@ -250,10 +250,10 @@ if ($path === '/plans') {
     }
     $tr = '';
     foreach ($rows as $p) {
-        $tr .= '<tr><td><a href="/plans/' . (int) $p['id'] . '"><b>' . h($p['name']) . '</b></a>'
+        $tr .= '<tr><td class="title"><a href="/plans/' . (int) $p['id'] . '"><b>' . h($p['name']) . '</b></a>'
             . ($p['note'] !== '' ? '<div class="muted small">“' . h($p['note']) . '”</div>' : '') . '</td>'
-            . '<td>' . (int) $p['n'] . '</td><td class="n">' . number_format((int) round((float) $p['kcal'])) . '</td>'
-            . '<td>' . h(implode(', ', $days[(int) $p['id']] ?? [])) . '</td></tr>';
+            . '<td data-label="Items">' . (int) $p['n'] . '</td><td class="n" data-label="kcal / day">' . number_format((int) round((float) $p['kcal'])) . '</td>'
+            . '<td data-label="Weekdays">' . h(implode(', ', $days[(int) $p['id']] ?? [])) . '</td></tr>';
     }
     if ($tr === '') {
         $tr = '<tr><td colspan="4" class="muted">No plans yet. Create one above.</td></tr>';
@@ -265,7 +265,7 @@ if ($path === '/plans') {
         . '<label class="span2">Name<input name="name" id="plan-name" required placeholder="e.g. School day A"></label>'
         . '<label class="span2">Note shown on the display <span class="muted">(optional)</span><input name="note" id="plan-note" maxlength="80" placeholder="e.g. You\'re doing brilliantly."></label>'
         . '<div class="span"><button class="btn solid" type="submit">Create plan</button></div></form>'
-        . '<div class="scroller"><table class="list"><thead><tr><th>Plan</th><th>Items</th><th class="n">kcal / day</th><th>Weekdays</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
+        . '<div class="scroller"><table class="list cards"><thead><tr><th>Plan</th><th>Items</th><th class="n">kcal / day</th><th>Weekdays</th></tr></thead><tbody>' . $tr . '</tbody></table></div>';
     page('Plans', $body, 'Plans');
 }
 
@@ -303,8 +303,14 @@ if (preg_match('#^/plans/(\d+)/items$#', $path, $m) && $method === 'POST') {
     $slot = post('slot_key');
     $validSlots = array_column(slots(), 'key');
     $foodId = (int) post('food_id');
+    if (!$foodId && post('new_name') !== '' && in_array($slot, $validSlots, true)) {
+        // Create a new food from the plan editor, then add it.
+        q('INSERT INTO foods (name, calories, portion) VALUES (?, ?, ?)', [post('new_name'), max(0, (int) post('new_calories', '0')), post('new_portion')]);
+        $foodId = (int) db()->lastInsertId();
+        flash('Added “' . post('new_name') . '” to the food library and this plan.');
+    }
     if (!in_array($slot, $validSlots, true) || !$foodId) {
-        flash('Pick a food to add.', 'err');
+        flash('Choose a food from the list, or fill in a new food.', 'err');
         redirect('/plans/' . $p['id'] . '#slot-' . $slot);
     }
     $qty = (float) str_replace(',', '.', post('quantity', '1'));
@@ -355,6 +361,7 @@ if (preg_match('#^/plans/(\d+)$#', $path, $m)) {
     }
     $total = 0;
     $cards = '';
+    $jump = '';
     foreach (slots() as $s) {
         $list = $items[$s['key']] ?? [];
         $sub = array_sum(array_column($list, 'kcal'));
@@ -366,27 +373,35 @@ if (preg_match('#^/plans/(\d+)$#', $path, $m)) {
                 . ($it['portion_display'] !== '' ? ' <span class="muted">' . h($it['portion_display']) . '</span>' : '') . '</span>'
                 . '<span class="kc">' . number_format($it['kcal']) . '</span></div>'
                 . '<div class="item-actions">'
-                . '<form method="post" action="' . $base . '/up">' . csrf_field() . '<button class="icon" title="Move up" aria-label="Move up">↑</button></form>'
-                . '<form method="post" action="' . $base . '/down">' . csrf_field() . '<button class="icon" title="Move down" aria-label="Move down">↓</button></form>'
+                . '<form method="post" action="' . $base . '/up">' . csrf_field() . '<button class="icon" title="Move up" aria-label="Move up">&uarr;</button></form>'
+                . '<form method="post" action="' . $base . '/down">' . csrf_field() . '<button class="icon" title="Move down" aria-label="Move down">&darr;</button></form>'
                 . '<details class="edit"><summary class="icon" title="Edit portion">Edit</summary><form method="post" action="' . $base . '/update" class="inline">' . csrf_field()
                 . '<label>Qty<input type="number" name="quantity" step="0.25" min="0.25" value="' . h(fmt_qty((float) $it['quantity'])) . '"></label>'
                 . '<label>Portion<input name="portion" value="' . h((string) $it['portion']) . '" placeholder="' . h($it['default_portion']) . '"></label>'
                 . '<button class="btn" type="submit">Save</button></form></details>'
-                . '<form method="post" action="' . $base . '/delete">' . csrf_field() . '<button class="icon danger" title="Remove" aria-label="Remove">✕</button></form>'
+                . '<form method="post" action="' . $base . '/delete">' . csrf_field() . '<button class="icon danger" title="Remove" aria-label="Remove">Remove</button></form>'
                 . '</div></li>';
         }
         if ($rows === '') {
             $rows = '<li class="muted small">Nothing planned yet.</li>';
         }
         $sk = h($s['key']);
+        $jump .= '<a href="#slot-' . $sk . '">' . h($s['label']) . ' <span>' . count($list) . '</span></a>';
         $cards .= '<section class="slot" id="slot-' . $sk . '"><div class="sh"><b>' . h($s['label']) . ' · ' . h($s['time']) . '</b><span class="pill">' . number_format($sub) . '</span></div>'
             . '<ul class="items">' . $rows . '</ul>'
+            . '<details class="adder"' . ($list ? '' : ' data-desktop-open') . '><summary class="btn">+ Add food</summary>'
             . '<form method="post" action="/plans/' . (int) $p['id'] . '/items" class="add">' . csrf_field()
             . '<input type="hidden" name="slot_key" value="' . $sk . '">'
-            . '<select name="food_id" id="add-food-' . $sk . '" required aria-label="Food">' . $foodOpts . '</select>'
+            . '<select name="food_id" id="add-food-' . $sk . '" aria-label="Food">' . $foodOpts . '</select>'
             . '<div class="add-row"><input type="number" name="quantity" id="add-qty-' . $sk . '" value="1" step="0.25" min="0.25" aria-label="Quantity" title="Quantity (multiplies calories)">'
             . '<input name="portion" id="add-portion-' . $sk . '" placeholder="Portion (optional)" aria-label="Portion override">'
-            . '<button class="btn" type="submit">Add</button></div></form></section>';
+            . '<button class="btn solid" type="submit">Add</button></div>'
+            . '<details class="newfood"><summary>Not in the list? Create a new food</summary><div class="newfood-fields">'
+            . '<label>Name<input name="new_name" id="new-name-' . $sk . '"></label>'
+            . '<label>Default portion<input name="new_portion" id="new-portion-' . $sk . '" placeholder="e.g. 1 bowl"></label>'
+            . '<label>Calories<input type="number" name="new_calories" id="new-kcal-' . $sk . '" min="0" inputmode="numeric"></label>'
+            . '<p class="muted small">Leave the list above on “Choose a food…” and press Add.</p></div></details>'
+            . '</form></details></section>';
     }
     $noFoods = $foods ? '' : '<div class="flash flash-warn">Your food library is empty. <a href="/foods">Add foods</a> first, then come back to build this plan.</div>';
     $body = '<div class="top"><div><h1>' . h($p['name']) . '</h1></div><div class="actions">'
@@ -394,10 +409,11 @@ if (preg_match('#^/plans/(\d+)$#', $path, $m)) {
         . '<form method="post" action="/plans/' . (int) $p['id'] . '/duplicate">' . csrf_field() . '<button class="btn" type="submit">Duplicate</button></form></div></div>'
         . '<div class="sum"><span class="pill priv" title="Calories are never sent to the display">Admin only</span> Day total <b>' . kcal($total) . '</b></div>'
         . $noFoods
-        . '<form method="post" class="card grid-form">' . csrf_field()
+        . '<details class="card fold" data-desktop-open><summary><h2>Name &amp; display note</h2></summary><form method="post" class="grid-form">' . csrf_field()
         . '<label class="span2">Plan name<input name="name" id="plan-name" required value="' . h($p['name']) . '"></label>'
         . '<label class="span2">Note shown on the display<input name="note" id="plan-note" maxlength="80" value="' . h($p['note']) . '" placeholder="Optional encouraging note"></label>'
-        . '<div class="span"><button class="btn solid" type="submit">Save name &amp; note</button></div></form>'
+        . '<div class="span"><button class="btn solid" type="submit">Save name &amp; note</button></div></form></details>'
+        . '<nav class="jump" aria-label="Meals">' . $jump . '</nav>'
         . '<div class="slots">' . $cards . '</div>'
         . '<form method="post" action="/plans/' . (int) $p['id'] . '/delete" class="danger-zone">' . csrf_field()
         . '<label class="check"><input type="checkbox" required id="confirm-delete"> Yes, delete this plan</label> <button class="btn danger" type="submit">Delete plan</button></form>';
@@ -451,7 +467,7 @@ if ($path === '/schedule') {
     $ov = '';
     $todayStr = (new DateTimeImmutable('now', tz()))->format('Y-m-d');
     foreach (q('SELECT o.*, p.name FROM date_overrides o JOIN plans p ON p.id = o.plan_id WHERE o.date >= ? ORDER BY o.date', [$todayStr])->fetchAll() as $o) {
-        $ov .= '<tr><td>' . h((new DateTimeImmutable($o['date']))->format('D j M Y')) . '</td><td><a href="/plans/' . (int) $o['plan_id'] . '">' . h($o['name']) . '</a></td><td>' . h($o['note']) . '</td>'
+        $ov .= '<tr><td class="title">' . h((new DateTimeImmutable($o['date']))->format('D j M Y')) . '</td><td><a href="/plans/' . (int) $o['plan_id'] . '">' . h($o['name']) . '</a></td><td data-label="Note">' . h($o['note']) . '</td>'
             . '<td><form method="post" action="/schedule/overrides/' . h($o['date']) . '/delete">' . csrf_field() . '<button class="icon danger" aria-label="Remove override">✕</button></form></td></tr>';
     }
     if ($ov === '') {
@@ -466,7 +482,7 @@ if ($path === '/schedule') {
         . '<label>Plan<select name="plan_id" id="ov-plan" required>' . plan_options(null, false) . '</select></label>'
         . '<label class="span2">Note for that day <span class="muted">(optional, shown on display)</span><input name="note" id="ov-note" maxlength="80"></label>'
         . '<div class="span"><button class="btn solid" type="submit">Add override</button></div></form>'
-        . '<div class="scroller"><table class="list"><thead><tr><th>Date</th><th>Plan</th><th>Note</th><th></th></tr></thead><tbody>' . $ov . '</tbody></table></div>';
+        . '<div class="scroller"><table class="list cards"><thead><tr><th>Date</th><th>Plan</th><th>Note</th><th></th></tr></thead><tbody>' . $ov . '</tbody></table></div>';
     page('Schedule', $body, 'Schedule');
 }
 

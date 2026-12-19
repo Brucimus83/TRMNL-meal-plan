@@ -21,6 +21,6 @@ function eink_html(array $d): string
         $cards = '<div class="empty">No plan scheduled for today</div>';
     }
     $note = $d['note'] !== '' ? '<span class="note">' . h($d['note']) . '</span>' : '';
-    return '<div class="device"><div class="eink"><div class="grid">' . $cards . '</div>'
-        . '<div class="titlebar"><b>' . h($d['title']) . '</b><span>' . h($d['date_long']) . '</span><span class="sp"></span>' . $note . '</div></div></div>';
+    return '<div class="fit"><div class="device"><div class="eink"><div class="grid">' . $cards . '</div>'
+        . '<div class="titlebar"><b>' . h($d['title']) . '</b><span>' . h($d['date_long']) . '</span><span class="sp"></span>' . $note . '</div></div></div></div>';
 }

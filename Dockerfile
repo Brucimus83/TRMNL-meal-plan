@@ -4,7 +4,7 @@ FROM php:8.3-apache
 RUN a2enmod rewrite \
  && sed -ri 's!/var/www/html!/var/www/app/public!g' /etc/apache2/sites-available/000-default.conf /etc/apache2/apache2.conf \
  && printf '<Directory /var/www/app/public>\n  AllowOverride None\n  FallbackResource /index.php\n</Directory>\n' > /etc/apache2/conf-enabled/mealplan.conf \
- && echo 'ServerTokens Prod' >> /etc/apache2/conf-enabled/mealplan.conf \
+ && printf 'ServerTokens Prod\nAddType application/manifest+json .webmanifest\n' >> /etc/apache2/conf-enabled/mealplan.conf \
  && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
 COPY app /var/www/app
