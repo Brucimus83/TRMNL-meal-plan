@@ -1,0 +1,17 @@
+---
+strategy: polling
+no_screen_padding: 'no'
+dark_mode: 'no'
+static_data: ''
+polling_verb: get
+polling_url: http://trmnl-meal-plan/api/today?token={{ token }}
+polling_headers: ''
+polling_body: ''
+id: meal-plan-board
+custom_fields:
+- keyname: token
+  field_type: string
+  name: Display token
+  description: Copy from the Meal Plan Board Settings page.
+name: Meal Plan
+refresh_interval: 15

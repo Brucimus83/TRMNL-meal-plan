@@ -1,0 +1,26 @@
+<?php
+declare(strict_types=1);
+
+/** An approximate 800x480 render of the e-ink screen, built only from the display payload. */
+function eink_html(array $d): string
+{
+    $cards = '';
+    foreach ($d['meals'] as $m) {
+        $cls = 'meal ' . $m['state'];
+        $tag = $m['is_now'] ? '<span class="tag">Now</span>' : ($m['is_next'] ? '<span class="tag">Next</span>' : '');
+        $li = '';
+        foreach ($m['items'] as $it) {
+            $li .= '<li>' . h($it['name']) . ($it['portion'] !== '' ? ' <span class="q">' . h($it['portion']) . '</span>' : '') . '</li>';
+        }
+        if ($li === '') {
+            $li = '<li class="q">Nothing planned</li>';
+        }
+        $cards .= "<div class=\"$cls\"><div class=\"hd\"><span class=\"nm\">" . h($m['label']) . '</span><span class="tm">' . h($m['time']) . "</span></div>$tag<ul>$li</ul></div>";
+    }
+    if (!$d['has_plan']) {
+        $cards = '<div class="empty">No plan scheduled for today</div>';
+    }
+    $note = $d['note'] !== '' ? '<span class="note">' . h($d['note']) . '</span>' : '';
+    return '<div class="device"><div class="eink"><div class="grid">' . $cards . '</div>'
+        . '<div class="titlebar"><b>' . h($d['title']) . '</b><span>' . h($d['date_long']) . '</span><span class="sp"></span>' . $note . '</div></div></div>';
+}

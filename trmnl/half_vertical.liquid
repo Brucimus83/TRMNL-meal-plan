@@ -1,0 +1,17 @@
+<div class="layout layout--col layout--stretch">
+  {% if has_plan %}
+  <div class="mp-grid mp-grid--one">
+    {% for meal in meals %}{% if meal.state != 'past' %}
+    <div class="mp-card{% if meal.is_now %} mp-card--now{% endif %}">
+      <div class="mp-hd"><span class="mp-name">{{ meal.label }}</span><span class="mp-time">{{ meal.time }}</span></div>
+      <ul class="mp-items">{% for item in meal.items limit: 3 %}<li>{{ item.name }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}{% endfor %}
+  </div>
+  {% else %}
+  <div class="mp-empty">No meal plan today</div>
+  {% endif %}
+</div>
+<div class="title_bar">
+  <span class="title">{{ title }}</span>
+</div>

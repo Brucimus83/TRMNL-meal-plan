@@ -1,0 +1,25 @@
+<div class="layout layout--col layout--stretch">
+  {% if has_plan %}
+  <div class="mp-grid mp-grid--full">
+    {% for meal in meals %}
+    <div class="mp-card{% if meal.state == 'now' %} mp-card--now{% elsif meal.state == 'past' %} mp-card--past{% endif %}">
+      <div class="mp-hd"><span class="mp-name">{{ meal.label }}</span><span class="mp-time">{{ meal.time }}</span></div>
+      {% if meal.is_now %}<span class="mp-tag">Now</span>{% elsif meal.is_next %}<span class="mp-tag">Next</span>{% endif %}
+      <ul class="mp-items">
+        {% for item in meal.items %}
+        <li>{{ item.name }}{% if item.portion != '' %} <span class="mp-portion">· {{ item.portion }}</span>{% endif %}</li>
+        {% else %}
+        <li class="mp-portion">Nothing planned</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="mp-empty">No meal plan scheduled for today</div>
+  {% endif %}
+</div>
+<div class="title_bar">
+  <span class="title">{{ title }}</span>
+  <span class="instance">{{ date_long }}{% if note != '' %} · {{ note }}{% endif %}</span>
+</div>

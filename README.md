@@ -1,0 +1,79 @@
+# Meal Plan Board for TRMNL
+
+A small self-hosted web app for building daily meal plans, plus a [larapaper](https://github.com/usetrmnl/larapaper) recipe that shows today's meals on a TRMNL e-ink display.
+
+Built for supporting a young person in eating-disorder recovery, so **calories are admin-only**: they are stored and totalled in the web admin, but the feed the display polls contains only meal names, times, food names and portions. Calories never reach larapaper or the device.
+
+See [docs/plan-and-mockups.html](docs/plan-and-mockups.html) for the plan and e-ink/admin mockups.
+
+## Features
+
+- Six meal slots: Breakfast, Snack 1, Lunch, Snack 2, Dinner, Snack 3 (names and times editable).
+- Food library with name, default portion, calories and private notes.
+- Plans: one day of meals each. Add foods per slot with a quantity (multiplies calories) and an optional portion override. Reorder, edit, duplicate.
+- Schedule: a plan per weekday, plus date overrides for holidays or changes from the dietitian.
+- Per-plan or per-day encouraging note shown on the display.
+- Display highlights the current meal in reverse and marks the next one; past meals get a dashed border.
+- Full, half-horizontal, half-vertical and quadrant layouts for larapaper mashups.
+- Password-protected admin; the display feed uses a separate token you can rotate.
+
+## Layout
+
+```
+app/public/index.php   routes and pages
+app/src/               database, display feed, helpers
+trmnl/                 larapaper recipe (settings.yml + Liquid templates)
+dist/                  meal-plan-recipe.zip, ready to import into larapaper
+docs/                  plan and mockups
+```
+
+## Run it
+
+With Docker Compose:
+
+```bash
+docker compose up -d --build
+```
+
+Or plain Docker (how it runs on the NAS, attached to larapaper's network so larapaper can reach it by name):
+
+```bash
+docker build -t trmnl-meal-plan:latest .
+docker run -d --name trmnl-meal-plan --restart unless-stopped \
+  --network larapaper_default -p 4568:80 \
+  -e TZ=Europe/London -e PUBLIC_URL=http://192.168.1.139:4568 \
+  -v mealplan_data:/data trmnl-meal-plan:latest
+```
+
+Open `http://<server>:4568`, set the admin password, then add foods, build plans and set the schedule. Data lives in the `mealplan_data` volume (`/data/mealplan.sqlite`).
+
+To update after pulling changes, rebuild the image, remove the container and run it again. The volume keeps your data.
+
+## Connect larapaper
+
+1. In larapaper go to **Plugins → Import** (recipe ZIP) and upload `dist/meal-plan-recipe.zip`.
+2. Open the new **Meal Plan** plugin and paste the display token from the Meal Plan Board **Settings** page into the *Display token* field.
+3. The polling URL is `http://trmnl-meal-plan/api/today?token={{ token }}`. That hostname works because both containers share the `larapaper_default` network. If you run it elsewhere, change it to `http://<server>:4568/api/today?token={{ token }}`.
+4. Add the plugin to your device's playlist.
+
+Rebuild the ZIP after editing templates:
+
+```bash
+cd trmnl && zip -r ../dist/meal-plan-recipe.zip settings.yml *.liquid
+```
+
+## Feed
+
+`GET /api/today?token=…` (or `Authorization: Bearer …`) returns:
+
+```json
+{
+  "title": "Meal Plan", "has_plan": true, "plan_name": "Weekend plan A",
+  "note": "You're doing brilliantly.", "date_long": "Saturday 19 December",
+  "current": { "label": "Lunch", "time": "12:30", "items": [ { "name": "Ham & cheese sandwich", "portion": "2 slices bread" } ] },
+  "next": { "...": "..." },
+  "meals": [ { "key": "breakfast", "label": "Breakfast", "time": "08:00", "state": "past", "is_now": false, "is_next": false, "items": [] } ]
+}
+```
+
+The feed is built field by field from an allow-list in `app/src/display.php`, so new database columns can't leak into it.

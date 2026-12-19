@@ -1,0 +1,291 @@
+<title>Meal Plan Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: single reading column of plan sections, with full-width mockup figures (e-ink frames in true black/white, admin screens in app palette) */
+:root {
+  --bg: #f3f5f4;
+  --surface: #ffffff;
+  --fg: #1d2623;
+  --muted: #5d6b66;
+  --line: #d6dedb;
+  --accent: #2f6f62;
+  --accent-soft: #dcebe6;
+  --warn: #9a5b12;
+  --ink: #111;
+  --paper: #f7f7f2;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121816; --surface: #1a2220; --fg: #e4ebe8; --muted: #9aaba5; --line: #2c3834;
+  --accent: #7cc4b2; --accent-soft: #1f3530; --warn: #e0a35a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121816; --surface: #1a2220; --fg: #e4ebe8; --muted: #9aaba5; --line: #2c3834;
+  --accent: #7cc4b2; --accent-soft: #1f3530; --warn: #e0a35a; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.55; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 56px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 700; }
+h2 { font-size: 1.6rem; font-weight: 700; }
+h3 { font-size: 1.1rem; font-weight: 500; }
+p { margin: 0; max-width: 66ch; }
+section { display: flex; flex-direction: column; gap: 18px; }
+.eyebrow { font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.lede { font-size: 1.15rem; color: var(--muted); }
+.callout { border: 1px solid var(--line); background: var(--accent-soft); border-radius: 10px; padding: 16px 18px; max-width: 70ch; }
+.callout strong { color: var(--accent); }
+ul.clean { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; max-width: 70ch; }
+code, .mono { font-family: var(--font-mono); font-size: .88em; }
+
+/* architecture */
+.arch { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: stretch; }
+.node { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.node .k { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.node b { font-family: var(--font-display); font-weight: 500; font-size: 1.05rem; }
+.node small { color: var(--muted); }
+.flow { font-family: var(--font-mono); font-size: .85rem; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; white-space: pre; }
+
+/* figures */
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+figcaption { color: var(--muted); font-size: .9rem; }
+.scroller { overflow-x: auto; }
+
+/* e-ink device */
+.device { background: #2b2b2b; padding: 18px; border-radius: 14px; width: fit-content; max-width: 100%; box-sizing: border-box; }
+.eink { width: 800px; height: 480px; background: var(--paper); color: var(--ink); font-family: "Figtree", system-ui, sans-serif;
+  display: flex; flex-direction: column; box-sizing: border-box; position: relative; overflow: hidden; }
+.eink .grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 10px; padding: 14px 14px 8px; }
+.meal { border: 2px solid var(--ink); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.meal .hd { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--ink); padding-bottom: 4px; }
+.meal .nm { font-weight: 700; font-size: 19px; font-family: "Bricolage Grotesque", sans-serif; }
+.meal .tm { font-size: 13px; font-family: var(--font-mono); }
+.meal ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 15px; line-height: 1.25; }
+.meal li .q { font-size: 12.5px; opacity: .75; }
+.meal.now { background: var(--ink); color: var(--paper); }
+.meal.now .hd { border-color: var(--paper); }
+.meal.past { border-style: dashed; }
+.meal.past ul { opacity: .55; }
+.meal .tag { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
+.titlebar { height: 40px; border-top: 2px solid var(--ink); display: flex; align-items: center; gap: 12px; padding: 0 14px; font-size: 15px; }
+.titlebar b { font-family: "Bricolage Grotesque", sans-serif; font-size: 17px; }
+.titlebar .sp { flex: 1; }
+.titlebar .note { font-style: italic; }
+
+.eink.half { height: 240px; }
+.eink.half .row { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px 8px; }
+.eink.quad { width: 400px; height: 240px; }
+.eink.quad .row { flex: 1; padding: 12px 14px 8px; display: flex; }
+.eink.quad .meal { flex: 1; }
+.minis { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+
+/* admin mock */
+.browser { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.bbar { display: flex; gap: 6px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.bbar i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+.bbar .url { margin-left: 10px; font-family: var(--font-mono); font-size: .78rem; color: var(--muted); background: var(--bg); padding: 3px 10px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.app { display: grid; grid-template-columns: 180px 1fr; min-height: 420px; }
+.side { border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; font-size: .92rem; }
+.side .brand { font-family: var(--font-display); font-weight: 700; margin-bottom: 10px; }
+.side a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 7px; }
+.side a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.main { padding: 20px 22px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.main .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.btn { font: inherit; font-size: .88rem; border: 1px solid var(--accent); color: var(--accent); background: transparent; border-radius: 8px; padding: 6px 12px; }
+.btn.solid { background: var(--accent); color: var(--surface); }
+.pill { font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; white-space: nowrap; }
+.pill.priv { background: transparent; border: 1px solid var(--warn); color: var(--warn); }
+.slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.slot { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.slot .sh { display: flex; justify-content: space-between; align-items: baseline; }
+.slot .sh b { font-family: var(--font-display); font-weight: 500; }
+.slot table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.slot td { padding: 3px 0; border-bottom: 1px solid var(--line); }
+.slot td.k { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.slot .add { font-size: .85rem; color: var(--accent); }
+.sum { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: .92rem; }
+.sum b { font-variant-numeric: tabular-nums; }
+table.list { width: 100%; border-collapse: collapse; font-size: .9rem; }
+table.list th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+table.list td { padding: 8px; border-bottom: 1px solid var(--line); }
+table.list td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.week { display: grid; grid-template-columns: repeat(7, minmax(90px, 1fr)); gap: 8px; }
+.day { border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: .85rem; display: flex; flex-direction: column; gap: 4px; }
+.day .d { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.day.today { border-color: var(--accent); background: var(--accent-soft); }
+
+.steps { counter-reset: s; display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; max-width: 72ch; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 2em 1fr; gap: 8px; }
+.steps li::before { content: counter(s); font-family: var(--font-display); font-weight: 700; color: var(--accent); }
+
+@media (max-width: 640px) {
+  .app { grid-template-columns: 1fr; }
+  .side { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
+  .side .brand { width: 100%; margin-bottom: 4px; }
+}
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:14px">
+    <span class="eyebrow">TRMNL plugin · larapaper · plan &amp; mockups</span>
+    <h1>Meal Plan Board</h1>
+    <p class="lede">A small web app where a parent builds daily meal plans from a food library, and a larapaper plugin that shows today's six meals on the TRMNL e-ink display. Calories are stored and shown to the admin only. They never leave the admin screens.</p>
+  </header>
+
+  <section>
+    <span class="eyebrow">Ground rules</span>
+    <h2>What the display shows, and what it never shows</h2>
+    <div class="callout"><strong>Calories stay private.</strong> The JSON feed larapaper polls contains meal names, times, food names and portions. Calorie numbers aren't in it at all, so they can't appear on the e-ink screen, in the larapaper preview, or in the larapaper database.</div>
+    <ul class="clean">
+      <li>Six fixed slots: Breakfast, Snack 1, Lunch, Snack 2, Dinner, Snack 3. Labels and times are editable in Settings.</li>
+      <li>The current meal is shown in reverse (white on black) so it's easy to spot across a room. Finished meals fade with a dashed border.</li>
+      <li>Portions ("1 bowl", "2 slices") are shown, because they are part of following the plan. A setting can hide them too.</li>
+      <li>An optional encouraging note per plan or per day goes in the title bar.</li>
+    </ul>
+  </section>
+
+  <section>
+    <span class="eyebrow">E-ink mockups · 800 × 480, 1-bit</span>
+    <h2>On the TRMNL</h2>
+    <figure>
+      <div class="scroller"><div class="device"><div class="eink">
+        <div class="grid">
+          <div class="meal past"><div class="hd"><span class="nm">Breakfast</span><span class="tm">08:00</span></div>
+            <ul><li>Granola with whole milk <span class="q">1 bowl</span></li><li>Orange juice <span class="q">1 glass</span></li><li>Banana</li></ul></div>
+          <div class="meal past"><div class="hd"><span class="nm">Snack 1</span><span class="tm">10:30</span></div>
+            <ul><li>Greek yoghurt &amp; honey <span class="q">1 pot</span></li><li>Flapjack</li></ul></div>
+          <div class="meal now"><div class="hd"><span class="nm">Lunch</span><span class="tm">12:30</span></div>
+            <span class="tag">Now</span>
+            <ul><li>Ham &amp; cheese sandwich <span class="q">2 slices bread</span></li><li>Crisps <span class="q">1 bag</span></li><li>Apple</li><li>Glass of milk</li></ul></div>
+          <div class="meal"><div class="hd"><span class="nm">Snack 2</span><span class="tm">15:30</span></div>
+            <ul><li>Cheese &amp; crackers <span class="q">4 crackers</span></li><li>Grapes <span class="q">handful</span></li></ul></div>
+          <div class="meal"><div class="hd"><span class="nm">Dinner</span><span class="tm">18:00</span></div>
+            <ul><li>Spaghetti bolognese <span class="q">1 plate</span></li><li>Garlic bread <span class="q">2 pieces</span></li><li>Ice cream <span class="q">2 scoops</span></li></ul></div>
+          <div class="meal"><div class="hd"><span class="nm">Snack 3</span><span class="tm">20:30</span></div>
+            <ul><li>Hot chocolate</li><li>Digestive biscuits <span class="q">2</span></li></ul></div>
+        </div>
+        <div class="titlebar"><b>Meal Plan</b><span>Saturday 19 December</span><span class="sp"></span><span class="note">You're doing brilliantly.</span></div>
+      </div></div></div>
+      <figcaption>Full screen at 12:45 on a Saturday. Lunch is current; breakfast and snack 1 are done.</figcaption>
+    </figure>
+
+    <div class="minis">
+      <figure>
+        <div class="scroller"><div class="device"><div class="eink half">
+          <div class="row">
+            <div class="meal now"><div class="hd"><span class="nm">Now · Lunch</span><span class="tm">12:30</span></div>
+              <ul><li>Ham &amp; cheese sandwich</li><li>Crisps</li><li>Apple</li><li>Glass of milk</li></ul></div>
+            <div class="meal"><div class="hd"><span class="nm">Next · Snack 2</span><span class="tm">15:30</span></div>
+              <ul><li>Cheese &amp; crackers</li><li>Grapes</li></ul></div>
+          </div>
+          <div class="titlebar"><b>Meal Plan</b><span>Sat 19 Dec</span></div>
+        </div></div></div>
+        <figcaption>Half-horizontal layout, for a mashup with weather or calendar.</figcaption>
+      </figure>
+      <figure>
+        <div class="device"><div class="eink quad">
+          <div class="row"><div class="meal"><div class="hd"><span class="nm">Next · Snack 2</span><span class="tm">15:30</span></div>
+            <ul><li>Cheese &amp; crackers</li><li>Grapes</li></ul></div></div>
+          <div class="titlebar"><b>Meal Plan</b></div>
+        </div></div>
+        <figcaption>Quadrant: the next meal only.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Admin mockups · phone &amp; desktop browser</span>
+    <h2>In the web admin</h2>
+    <figure>
+      <div class="browser">
+        <div class="bbar"><i></i><i></i><i></i><span class="url">http://192.168.1.139:4568/plans/3</span></div>
+        <div class="app">
+          <nav class="side"><span class="brand">Meal Plan Board</span><a href="#plan">Today</a><a class="on" href="#plan">Plans</a><a href="#plan">Foods</a><a href="#plan">Schedule</a><a href="#plan">Settings</a></nav>
+          <div class="main">
+            <div class="top"><div><h3>Weekend plan A</h3><span style="color:var(--muted);font-size:.88rem">Used on Sat, Sun</span></div>
+              <div style="display:flex;gap:8px"><button class="btn">Duplicate</button><button class="btn">Preview display</button><button class="btn solid">Save</button></div></div>
+            <div class="sum"><span class="pill priv">Admin only</span>Day total <b>2,480 kcal</b><span style="color:var(--muted)">· Note on display: "You're doing brilliantly."</span></div>
+            <div class="slots">
+              <div class="slot"><div class="sh"><b>Breakfast · 08:00</b><span class="pill">560</span></div>
+                <table><tr><td>Granola with whole milk <span style="color:var(--muted)">1 bowl</span></td><td class="k">410</td></tr><tr><td>Orange juice</td><td class="k">45</td></tr><tr><td>Banana</td><td class="k">105</td></tr></table><span class="add">+ Add food</span></div>
+              <div class="slot"><div class="sh"><b>Snack 1 · 10:30</b><span class="pill">330</span></div>
+                <table><tr><td>Greek yoghurt &amp; honey</td><td class="k">180</td></tr><tr><td>Flapjack</td><td class="k">150</td></tr></table><span class="add">+ Add food</span></div>
+              <div class="slot"><div class="sh"><b>Lunch · 12:30</b><span class="pill">640</span></div>
+                <table><tr><td>Ham &amp; cheese sandwich</td><td class="k">390</td></tr><tr><td>Crisps</td><td class="k">130</td></tr><tr><td>Apple</td><td class="k">60</td></tr><tr><td>Glass of milk</td><td class="k">60</td></tr></table><span class="add">+ Add food</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption>Plan editor. Each slot lists foods with a portion and a calorie count, with subtotals and a day total. The other three slots continue below.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="browser">
+        <div class="bbar"><i></i><i></i><i></i><span class="url">http://192.168.1.139:4568/foods</span></div>
+        <div class="app">
+          <nav class="side"><span class="brand">Meal Plan Board</span><a href="#plan">Today</a><a href="#plan">Plans</a><a class="on" href="#plan">Foods</a><a href="#plan">Schedule</a><a href="#plan">Settings</a></nav>
+          <div class="main">
+            <div class="top"><h3>Food library</h3><button class="btn solid">Add food</button></div>
+            <div class="scroller"><table class="list">
+              <thead><tr><th>Name</th><th>Default portion</th><th style="text-align:right">kcal</th><th>Used in</th></tr></thead>
+              <tbody>
+                <tr><td>Granola with whole milk</td><td>1 bowl</td><td class="n">410</td><td>3 plans</td></tr>
+                <tr><td>Ham &amp; cheese sandwich</td><td>2 slices bread</td><td class="n">390</td><td>2 plans</td></tr>
+                <tr><td>Spaghetti bolognese</td><td>1 plate</td><td class="n">620</td><td>1 plan</td></tr>
+                <tr><td>Hot chocolate</td><td>1 mug</td><td class="n">190</td><td>4 plans</td></tr>
+              </tbody></table></div>
+          </div>
+        </div>
+      </div>
+      <figcaption>Foods: name, default portion, calories, notes. Portions can be overridden when a food is added to a plan.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="browser">
+        <div class="bbar"><i></i><i></i><i></i><span class="url">http://192.168.1.139:4568/schedule</span></div>
+        <div class="app">
+          <nav class="side"><span class="brand">Meal Plan Board</span><a href="#plan">Today</a><a href="#plan">Plans</a><a href="#plan">Foods</a><a class="on" href="#plan">Schedule</a><a href="#plan">Settings</a></nav>
+          <div class="main">
+            <div class="top"><h3>Weekly schedule</h3><button class="btn">Add date override</button></div>
+            <div class="scroller"><div class="week">
+              <div class="day"><span class="d">Mon</span>School day A</div><div class="day"><span class="d">Tue</span>School day B</div><div class="day"><span class="d">Wed</span>School day A</div><div class="day"><span class="d">Thu</span>School day B</div><div class="day"><span class="d">Fri</span>School day A</div><div class="day today"><span class="d">Sat · today</span>Weekend plan A</div><div class="day"><span class="d">Sun</span>Weekend plan A</div>
+            </div></div>
+            <table class="list"><thead><tr><th>Override date</th><th>Plan</th></tr></thead><tbody><tr><td>Thu 24 Dec</td><td>Christmas Eve</td></tr><tr><td>Fri 25 Dec</td><td>Christmas Day</td></tr></tbody></table>
+          </div>
+        </div>
+      </div>
+      <figcaption>Each weekday gets a plan. Date overrides win over the weekday, for holidays or a dietitian's change.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <span class="eyebrow">How it fits together</span>
+    <h2>Architecture</h2>
+    <div class="arch">
+      <div class="node"><span class="k">New container</span><b>meal-plan-board</b><small>PHP 8.3 + SQLite, port 4568 on the NAS. Admin UI behind a password; read-only feed behind a token.</small></div>
+      <div class="node"><span class="k">Existing</span><b>larapaper</b><small>A "Meal Plan" private plugin polls the feed every 15 min and renders the Liquid markup.</small></div>
+      <div class="node"><span class="k">Device</span><b>TRMNL</b><small>Pulls the rendered image from larapaper on its normal refresh cycle.</small></div>
+    </div>
+    <div class="flow">Admin browser ──▶ :4568 /plans, /foods, /schedule   (calories visible)
+larapaper  ──GET──▶ :4568 /api/today?token=…      (no calories in response)
+larapaper  ──render Liquid──▶ PNG ──▶ TRMNL</div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Build plan</span>
+    <h2>Steps</h2>
+    <ol class="steps">
+      <li><span><b>App.</b> Plain PHP with SQLite (no framework, no build step). Tables for foods, plans, plan items, weekday schedule, date overrides and settings.</span></li>
+      <li><span><b>Admin screens.</b> Login, Today, Plans (with duplicate and display preview), Foods, Schedule, Settings (slot names and times, timezone, password, feed token).</span></li>
+      <li><span><b>Feed.</b> <code>/api/today</code> returns today's plan as JSON, works out which meal is now, next, or done, and leaves calories out.</span></li>
+      <li><span><b>Plugin markup.</b> Liquid templates for full, half-horizontal and quadrant layouts using the TRMNL framework classes. Kept in the repo under <code>trmnl/</code>.</span></li>
+      <li><span><b>Repo.</b> GitHub repository with Dockerfile, docker-compose and a README.</span></li>
+      <li><span><b>Deploy.</b> Build and run the container on the NAS, then create the plugin in larapaper and add it to the device playlist.</span></li>
+    </ol>
+  </section>
+</div>

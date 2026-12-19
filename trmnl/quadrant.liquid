@@ -1,0 +1,18 @@
+<div class="layout layout--col layout--stretch">
+  {% assign show = next %}
+  {% assign heading = 'Next' %}
+  {% if next == nil %}{% assign show = current %}{% assign heading = 'Now' %}{% endif %}
+  {% if has_plan and show %}
+  <div class="mp-grid mp-grid--one">
+    <div class="mp-card">
+      <div class="mp-hd"><span class="mp-name">{{ heading }} · {{ show.label }}</span><span class="mp-time">{{ show.time }}</span></div>
+      <ul class="mp-items">{% for item in show.items limit: 4 %}<li>{{ item.name }}</li>{% else %}<li>Nothing planned</li>{% endfor %}</ul>
+    </div>
+  </div>
+  {% else %}
+  <div class="mp-empty">No meal plan today</div>
+  {% endif %}
+</div>
+<div class="title_bar">
+  <span class="title">{{ title }}</span>
+</div>

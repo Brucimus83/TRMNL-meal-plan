@@ -1,0 +1,17 @@
+services:
+  mealplan:
+    build: .
+    image: trmnl-meal-plan:latest
+    container_name: trmnl-meal-plan
+    ports:
+      - "4568:80"
+    environment:
+      - TZ=Europe/London
+      # Optional: base URL shown on the Settings page for the larapaper polling URL
+      - PUBLIC_URL=http://192.168.1.139:4568
+    volumes:
+      - mealplan_data:/data
+    restart: unless-stopped
+
+volumes:
+  mealplan_data:
