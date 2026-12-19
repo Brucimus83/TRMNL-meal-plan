@@ -139,16 +139,28 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
 .log b { font-family: var(--font-display); font-weight: 500; }
 .log .c { font-family: var(--font-mono); font-size: .78rem; color: var(--muted); margin-left: 6px; }
 .log p { color: var(--muted); font-size: .92rem; }
+.ph-tabs { grid-template-columns: repeat(6, 1fr) !important; }
+.ph-tabs span { font-size: .54rem !important; }
+.tile { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; display: flex; flex-direction: column; }
+.tile b { font-size: .86rem; font-variant-numeric: tabular-nums; }
+.meter { height: 7px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 7px; overflow: hidden; font-size: .68rem; }
+.seg span { text-align: center; padding: 4px 0; color: var(--muted); border-right: 1px solid var(--line); }
+.seg span:last-child { border-right: 0; }
+.seg span.on { background: var(--accent); color: var(--surface); font-weight: 600; }
+.ph-body > * { flex-shrink: 0; }
+.chips span.on { background: var(--accent); color: var(--surface); border-color: var(--accent); }
 </style>
 
 <div class="wrap">
   <header style="display:flex;flex-direction:column;gap:14px">
     <span class="eyebrow">TRMNL plugin · larapaper · living document</span>
     <h1>Meal Plan Board</h1>
-    <p class="lede">A small web app where a parent builds daily meal plans from a food library, and a larapaper plugin that shows today's six meals and the local weather on the TRMNL e-ink display. Calories are stored and totalled for the admin only and never reach the display.</p>
+    <p class="lede">A small web app where a parent builds daily meal plans from a food library and logs what was eaten each day, and a larapaper plugin that shows today's six meals and the local weather on the TRMNL e-ink display. Calories are stored and totalled for the admin only and never reach the display.</p>
     <div class="meta">
       <span class="tag">Updated <b>19 Dec 2026</b></span>
-      <span class="tag">Matches commit <b>06a2ed0</b></span>
+      <span class="tag">Matches commit <b>25831b1</b></span>
       <span class="tag">Repo <b>Brucimus83/TRMNL-meal-plan</b></span>
     </div>
   </header>
@@ -218,69 +230,86 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
   <section>
     <span class="eyebrow">Admin · phone</span>
     <h2>On a phone</h2>
-    <p>On small screens the admin has a bottom tab bar. Text boxes use 16px text so iOS doesn't zoom, and buttons are at least 44px tall. Lists become cards, and the add forms stay folded until you need them. Add it to the home screen and it opens full screen as <b>Meals</b>.</p>
+    <p>On small screens the admin has a bottom tab bar. Text boxes use 16px text so iOS doesn't zoom, and buttons are at least 44px tall. Lists become cards, and the add forms stay folded until you need them. Add it to the home screen and it opens full screen as <b>Meals</b>. Every calorie figure here is admin-only.</p>
     <div class="phones">
       <figure>
         <div class="phone">
           <div class="ph-top"><b>Meal Plan Board</b><span>Log out</span></div>
           <div class="ph-body">
-            <h4>Weekend plan A</h4>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><span class="pbtn">Preview display</span><span class="pbtn">Duplicate</span></div>
-            <div style="display:flex;gap:6px;align-items:center"><span class="pill priv">Admin only</span> Day total <b>2,480 kcal</b></div>
-            <div class="chips"><span>Breakfast <i>3</i></span><span>Snack 1 <i>2</i></span><span>Lunch <i>4</i></span><span>Snack 2 <i>2</i></span></div>
+            <h4>Today</h4>
+            <div style="display:grid;grid-template-columns:34px 1fr 34px;gap:5px"><span class="pbtn">‹</span><span class="pin">19/12/2026</span><span class="pbtn">›</span></div>
             <div class="pcard">
-              <div class="row"><b>Breakfast · 08:00</b><span class="pill">560</span></div>
-              <div class="row"><span>Granola with whole milk <span class="k">1 bowl</span></span><span class="k">410</span></div>
-              <div class="pbtns"><span>↑</span><span>↓</span><span>Edit</span><span>Remove</span></div>
-              <div class="row"><span>Orange juice</span><span class="k">45</span></div>
-              <div class="pbtns"><span>↑</span><span>↓</span><span>Edit</span><span>Remove</span></div>
-              <span class="pbtn">+ Add food</span>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+                <div class="tile"><span class="small-k">Eaten</span><b>1,240 kcal</b></div><div class="tile"><span class="small-k">Planned</span><b>2,250 kcal</b></div>
+                <div class="tile"><span class="small-k">Target</span><b>2,200 kcal</b></div><div class="tile"><span class="small-k">Logged</span><b>6 of 11</b></div>
+              </div>
+              <div class="meter"><i style="width:56%"></i></div>
+              <span class="k" style="font-size:.7rem">56% of the daily target</span>
             </div>
             <div class="pcard">
-              <div class="row"><b>Snack 1 · 10:30</b><span class="pill">0</span></div>
-              <span class="pin">Choose a food…</span>
-              <div style="display:grid;grid-template-columns:44px 1fr auto;gap:5px"><span class="pin">1</span><span class="pin">Portion (optional)</span><span class="pbtn solid" style="padding:5px 10px">Add</span></div>
-              <span style="color:var(--accent);font-size:.74rem">Not in the list? Create a new food</span>
+              <div class="row"><b>Breakfast · 08:00</b><span class="pill">560 / 560</span></div>
+              <div class="row"><span><b style="color:var(--accent)">✓</b> Granola with whole milk <span class="k">1 bowl</span></span><span class="k">410</span></div>
+              <div class="seg"><span class="on">✓ Eaten</span><span>½ Half</span><span>✕ Skipped</span></div>
+              <div class="row"><span><b style="color:var(--accent)">✓</b> Toast and butter <span class="k">1 slice</span></span><span class="k">150</span></div>
+              <div class="seg"><span class="on">✓ Eaten</span><span>½ Half</span><span>✕ Skipped</span></div>
+            </div>
+            <div class="pcard">
+              <div class="row"><b>Snack 1 · 10:30</b><span class="pill">95 / 190</span></div>
+              <div class="row"><span><b style="color:var(--accent)">½</b> Hot chocolate <span class="k">1 mug</span></span><span class="k">190</span></div>
+              <div class="seg"><span>✓ Eaten</span><span class="on">½ Half</span><span>✕ Skipped</span></div>
             </div>
           </div>
-          <div class="ph-tabs">
-            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Today</span>
-            <span class="on"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/></svg>Plans</span>
-            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/></svg>Foods</span>
-            <span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>Schedule</span>
-            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span>
-          </div>
+          <div class="ph-tabs"><span class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Today</span><span><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</span><span><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/></svg>Templates</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/></svg>Foods</span><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>Schedule</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
         </div>
-        <figcaption>Plan editor. Jump chips move between meals. A food missing from the library can be created right here.</figcaption>
+        <figcaption>Today is the day's own record. Mark each food Eaten, Half or Skipped (tap again to clear), add extras, and see the running total against the target.</figcaption>
       </figure>
 
       <figure>
         <div class="phone">
           <div class="ph-top"><b>Meal Plan Board</b><span>Log out</span></div>
           <div class="ph-body">
-            <h4>Today</h4>
-            <span style="color:var(--muted)">Saturday 19 December 2026, 12:45</span>
-            <span>Plan: <b style="color:var(--accent)">Weekend plan A</b></span>
-            <div style="display:flex;gap:6px;align-items:center"><span class="pill priv">Admin only</span> Day total <b>2,480 kcal</b></div>
-            <b>What the display shows</b>
-            <div class="mini-eink"><div class="in">
-              <div class="m past">Breakfast</div><div class="m past">Snack 1</div><div class="m now">Lunch</div>
-              <div class="m">Snack 2</div><div class="m">Dinner</div><div class="m">Snack 3</div>
-              <div class="b"><span>Meal Plan · Sat 19 Dec</span><span>Gamlingay · 9° Mostly clear</span></div>
-            </div></div>
-            <span class="small-k" style="margin-top:6px">Foods</span>
-            <div class="pcard"><b style="color:var(--accent)">Granola with whole milk</b><span class="k"><span class="small-k">Portion</span> 1 bowl · <span class="small-k">kcal</span> 410 · <span class="small-k">Used in</span> 3 plans</span></div>
-            <div class="pcard"><b style="color:var(--accent)">Hot chocolate</b><span class="k"><span class="small-k">Portion</span> 1 mug · <span class="small-k">kcal</span> 190 · <span class="small-k">Used in</span> 4 plans</span></div>
+            <h4>History</h4>
+            <div class="chips"><span>7 days</span><span class="on">14 days</span><span>30 days</span><span>90 days</span></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+              <div class="tile"><span class="small-k">Days logged</span><b>13 of 14</b></div><div class="tile"><span class="small-k">Average eaten</span><b>2,040 kcal</b></div>
+            </div>
+            <div class="pcard">
+              <div style="display:flex;gap:9px;font-size:.66rem;color:var(--muted)"><span><i style="display:inline-block;width:9px;height:7px;background:var(--accent);border-radius:2px 2px 0 0"></i> Eaten</span><span><i style="display:inline-block;width:10px;border-top:2px solid var(--fg);vertical-align:middle"></i> Planned</span><span><i style="display:inline-block;width:10px;border-top:2px dashed var(--warn);vertical-align:middle"></i> Target</span></div>
+              <svg viewBox="0 0 250 130" style="width:100%;height:auto;display:block" role="img" aria-label="Example chart: calories eaten per day as bars, planned as ticks, target as a dashed line"><line x1="26" x2="246" y1="114" y2="114" stroke="var(--line)"/><text x="23" y="117" text-anchor="end" font-size="7" fill="var(--muted)">0</text><line x1="26" x2="246" y1="70.8" y2="70.8" stroke="var(--line)"/><text x="23" y="73.8" text-anchor="end" font-size="7" fill="var(--muted)">1,000</text><line x1="26" x2="246" y1="27.6" y2="27.6" stroke="var(--line)"/><text x="23" y="30.6" text-anchor="end" font-size="7" fill="var(--muted)">2,000</text><rect x="28" y="28.5" width="11.7" height="85.5" rx="2" fill="var(--accent)"/><line x1="27" x2="40.7" y1="16.8" y2="16.8" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/><text x="33.9" y="126" text-anchor="middle" font-size="7" fill="var(--muted)">6 Dec</text><rect x="43.7" y="21.1" width="11.7" height="92.9" rx="2" fill="var(--accent)"/><line x1="42.7" x2="56.4" y1="16.8" y2="16.8" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/><rect x="59.4" y="39.7" width="11.7" height="74.3" rx="2" fill="var(--accent)"/><line x1="58.4" x2="72.1" y1="19.8" y2="19.8" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/><rect x="75.1" y="17.2" width="11.7" height="96.8" rx="2" fill="var(--accent)"/><line x1="74.1" x2="87.8" y1="16.8" y2="16.8" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/><text x="81" y="126" text-anchor="middle" font-size="7" fill="var(--muted)">9 Dec</text><rect x="106.6" y="27.2" width="11.7" height="86.8" rx="2" fill="var(--accent)"/><line x1="105.6" x2="119.3" y1="19.8" y2="19.8" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/><rect x="122.3" y="32.4" width="11.7" height="81.6" rx="2" fill="var(--accent)"/><line x1="121.3" x2="135" y1="16.8" y2="16.8" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/><text x="128.2" y="126" text-anchor="middle" font-size="7" fill="var(--muted)">12 Dec</text><rect x="138" y="16.4" width="11.7" height="97.6" rx="2" fill="var(--accent)"/><line x1="137" x2="150.7" y1="16.8" y2="16.8" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/><rect x="153.7" y="23.3" width="11.7" height="90.7" rx="2" fill="var(--accent)"/><line x1="152.7" x2="166.4" y1="19.8" y2="19.8" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/><rect x="169.4" y="42.7" width="11.7" height="71.3" rx="2" fill="var(--accent)"/><line x1="168.4" x2="182.1" y1="16.8" y2="16.8" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/><text x="175.3" y="126" text-anchor="middle" font-size="7" fill="var(--muted)">15 Dec</text><rect x="185.1" y="19.4" width="11.7" height="94.6" rx="2" fill="var(--accent)"/><line x1="184.1" x2="197.8" y1="16.8" y2="16.8" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/><rect x="200.9" y="17.7" width="11.7" height="96.3" rx="2" fill="var(--accent)"/><line x1="199.9" x2="213.6" y1="19.8" y2="19.8" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/><rect x="216.6" y="24.1" width="11.7" height="89.9" rx="2" fill="var(--accent)"/><line x1="215.6" x2="229.3" y1="16.8" y2="16.8" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/><rect x="232.3" y="60.4" width="11.7" height="53.6" rx="2" fill="var(--accent)"/><line x1="231.3" x2="245" y1="16.8" y2="16.8" stroke="var(--fg)" stroke-width="1.6" stroke-linecap="round"/><text x="238.2" y="126" text-anchor="middle" font-size="7" fill="var(--muted)">19 Dec</text><line x1="26" x2="246" y1="19" y2="19" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="4 3"/></svg>
+            </div>
+            <div class="pcard"><b style="color:var(--accent)">Sat 19 Dec</b><span class="k"><span class="small-k">Template</span> Weekend plan A (changed)</span><span class="k"><span class="small-k">Planned</span> 2,250 · <span class="small-k">Eaten</span> 1,240 · <span class="small-k">Of target</span> 56%</span></div>
+            <div class="pcard" style="opacity:.75"><b style="color:var(--accent)">Thu 10 Dec</b><span class="k">Not tracked</span></div>
           </div>
-          <div class="ph-tabs">
-            <span class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Today</span>
-            <span><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/></svg>Plans</span>
-            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/></svg>Foods</span>
-            <span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>Schedule</span>
-            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span>
-          </div>
+          <div class="ph-tabs"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Today</span><span class="on"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</span><span><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/></svg>Templates</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/></svg>Foods</span><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>Schedule</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
         </div>
-        <figcaption>Today, with the display preview scaled to fit. The food library is shown as cards (lower half, from the Foods tab).</figcaption>
+        <figcaption>History: eaten bars, planned ticks and the optional target line for 7 to 90 days, then a card per day. Tap a day to open it.</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="ph-top"><b>Meal Plan Board</b><span>Log out</span></div>
+          <div class="ph-body">
+            <h4>Weekend plan A</h4>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><span class="pbtn">Preview display</span><span class="pbtn">Duplicate</span></div>
+            <div style="display:flex;gap:6px;align-items:center"><span class="pill priv">Admin only</span> Day total <b>2,250 kcal</b></div>
+            <div class="chips"><span>Breakfast <i>2</i></span><span>Snack 1 <i>1</i></span><span>Lunch <i>3</i></span><span>Snack 2 <i>2</i></span></div>
+            <div class="pcard">
+              <div class="row"><b>Breakfast · 08:00</b><span class="pill">560</span></div>
+              <div class="row"><span>Granola with whole milk <span class="k">1 bowl</span></span><span class="k">410</span></div>
+              <div class="pbtns"><span>↑</span><span>↓</span><span>Edit</span><span>Remove</span></div>
+              <div class="row"><span>Toast and butter</span><span class="k">150</span></div>
+              <div class="pbtns"><span>↑</span><span>↓</span><span>Edit</span><span>Remove</span></div>
+              <span class="pbtn">+ Add food</span>
+            </div>
+            <div class="pcard">
+              <div class="row"><b>Snack 1 · 10:30</b><span class="pill">190</span></div>
+              <span class="pin">Choose a food…</span>
+              <span style="color:var(--accent);font-size:.74rem">Not in the list? Create a new food</span>
+            </div>
+          </div>
+          <div class="ph-tabs"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Today</span><span><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</span><span class="on"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/></svg>Templates</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/></svg>Foods</span><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>Schedule</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
+        </div>
+        <figcaption>Template editor. Changes reach today and future days that haven't been changed or logged yet.</figcaption>
       </figure>
 
       <figure>
@@ -292,26 +321,20 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
               <b>Display</b>
               <span class="small-k">Weather for</span><span class="pin">Gamlingay</span>
               <span class="k" style="font-size:.72rem">Now: 9° Mostly clear · H 9° L 6° · Rain 100%</span>
+              <span class="small-k">Daily calorie target (admin only, optional)</span><span class="pin">2200</span>
               <span class="small-k">Meals and times</span>
               <div style="display:grid;grid-template-columns:1fr 64px;gap:4px"><span class="pin">Breakfast</span><span class="pin">08:00</span><span class="pin">Snack 1</span><span class="pin">10:30</span></div>
             </div>
             <div class="pcard">
               <b>Instant screen updates</b>
               <span class="small-k">larapaper webhook URL</span><span class="pin" style="overflow:hidden;white-space:nowrap">http://larapaper-app-1:8080/api/custom_plugins/…</span>
-              <span style="font-size:.74rem">Last sent: <b>2026-12-19 12:39:05</b></span>
+              <span style="font-size:.74rem">Last sent: <b>2026-12-19 16:10:02</b></span>
               <span class="pbtn solid">Save and send now</span>
             </div>
-            <div class="pcard"><b>larapaper connection</b><span class="pin" style="overflow:hidden;white-space:nowrap">http://trmnl-meal-plan/api/today?token=…</span></div>
           </div>
-          <div class="ph-tabs">
-            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Today</span>
-            <span><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/></svg>Plans</span>
-            <span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/></svg>Foods</span>
-            <span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>Schedule</span>
-            <span class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span>
-          </div>
+          <div class="ph-tabs"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Today</span><span><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</span><span><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/></svg>Templates</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/></svg>Foods</span><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>Schedule</span><span class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
         </div>
-        <figcaption>Settings: weather place (looked up by name), meal times, instant-update status, and the feed URL.</figcaption>
+        <figcaption>Settings: weather place, the optional daily target, meal times and instant-update status.</figcaption>
       </figure>
     </div>
   </section>
@@ -321,8 +344,10 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
     <h2>Features</h2>
     <div class="features">
       <div class="feat"><h3>Food library</h3><p>Name, default portion, calories and private notes. Search, edit, and a guard against deleting foods that are used in a plan.</p></div>
-      <div class="feat"><h3>Plans</h3><p>One day of meals per plan. Add foods per slot with a quantity (multiplies calories) and an optional portion. Reorder, edit, duplicate, and preview the display.</p></div>
-      <div class="feat"><h3>Schedule</h3><p>A plan for each weekday, plus date overrides with their own note for holidays or changes from the dietitian.</p></div>
+      <div class="feat"><h3>Templates</h3><p>One day of meals per template. Add foods per slot with a quantity (multiplies calories) and an optional portion. Reorder, edit, duplicate, and preview the display.</p></div>
+      <div class="feat"><h3>Each day on its own</h3><p>Every date gets its own copy of its template, which can be changed without touching the template. Log each food as eaten, half or skipped, and add extras. Past days keep what was planned at the time.</p></div>
+      <div class="feat"><h3>History</h3><p>Planned vs eaten calories per day over 7 to 90 days, as a chart and a list, with an optional daily target. Open any day to see or change it.</p></div>
+      <div class="feat"><h3>Schedule</h3><p>A template for each weekday, plus date overrides with their own note for holidays or changes from the dietitian.</p></div>
       <div class="feat"><h3>Instant updates</h3><p>Saves that change today's screen are pushed to larapaper straight away. A scheduler pushes again at each meal's start time, and once an hour regardless.</p></div>
       <div class="feat"><h3>Weather</h3><p>Current conditions, high and low, and chance of rain for Gamlingay from Open-Meteo (no API key). Cached for 30 minutes.</p></div>
       <div class="feat"><h3>Private by design</h3><p>Password-protected admin, a rotatable feed token, HTTPS on the home network only, and calories kept out of everything the display receives.</p></div>
@@ -396,6 +421,7 @@ nas-local-names ──mDNS──▶ meals.local, trmnl.local → 192.168.1.139  
       <div><b>Weather</b><span class="c">e67631c</span><p>Gamlingay weather in the bottom bar; fixed stray separators.</p></div>
       <div><b>Sun Tzu as a Service</b><span class="c">432f008</span><p>A second, separate plugin in <code>sun-tzu/</code>: the 2015 fake-quote API revived on the NAS, shown beside a public-domain portrait. Third item on the Kitchen Playlist.</p></div>
       <div><b>Sun Tzu, funnier</b><span class="c">06a2ed0</span><p>Quotes now come from advice, buzzword and joke APIs, credited to &ldquo;Sun Tzu, <i>The Art of War</i>&rdquo;. Anything about food, eating, weight or bodies is filtered out.</p><img src="data:image/png;base64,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" alt="TRMNL full layout: a dithered portrait of Sun Tzu beside a corporate buzzword quote credited to Sun Tzu, The Art of War" style="display:block;width:100%;max-width:400px;margin-top:8px;border:1px solid var(--line);border-radius:6px;background:#fff"></div>
+      <div><b>Day tracking and History</b><span class="c">25831b1</span><p>Each day keeps its own meals, copied from a template. Log foods as eaten, half or skipped, add extras, and see planned vs eaten calories against an optional target.</p></div>
     </div>
   </section>
 
@@ -406,6 +432,8 @@ nas-local-names ──mDNS──▶ meals.local, trmnl.local → 192.168.1.139  
       <li>The TRMNL can't be woken remotely. Updates appear on its next wake, every 15 minutes unless the refresh rate is lowered in larapaper.</li>
       <li>Each new phone or computer needs the NAS certificate installed once from the <code>/trust</code> page.</li>
       <li>Addresses keep their port numbers, because the NAS uses ports 80 and 443 for its own admin redirect.</li>
+      <li>A day follows its template until you change or log something on it. After that, template edits no longer reach it; use <b>Go back to the schedule</b> on that day to re-attach it (this clears its logging).</li>
+      <li>Past dates are never filled in automatically, so History only shows days that were actually recorded.</li>
       <li>Keep the <code>meals_caddy_data</code> volume. Losing it means every device has to trust a new certificate.</li>
     </ul>
   </section>
