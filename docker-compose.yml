@@ -7,11 +7,32 @@ services:
       - "4568:80"
     environment:
       - TZ=Europe/London
-      # Optional: base URL shown on the Settings page for the larapaper polling URL
-      - PUBLIC_URL=http://192.168.1.139:4568
+      # Base URL shown on the Settings page for the larapaper polling URL
+      - PUBLIC_URL=http://meals.local:4568
     volumes:
       - mealplan_data:/data
+    networks:
+      - larapaper
     restart: unless-stopped
+
+  # Announces meals.local and trmnl.local on the home network (mDNS, LAN only)
+  # through the NAS's own avahi-daemon.
+  local-names:
+    build: deploy/local-names
+    image: nas-local-names:latest
+    container_name: nas-local-names
+    environment:
+      - IP=192.168.1.139
+      - NAMES=meals trmnl
+    volumes:
+      - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket
+    restart: always
 
 volumes:
   mealplan_data:
+    external: true
+
+networks:
+  larapaper:
+    name: larapaper_default
+    external: true

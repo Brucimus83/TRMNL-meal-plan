@@ -41,11 +41,27 @@ Or plain Docker (how it runs on the NAS, attached to larapaper's network so lara
 docker build -t trmnl-meal-plan:latest .
 docker run -d --name trmnl-meal-plan --restart unless-stopped \
   --network larapaper_default -p 4568:80 \
-  -e TZ=Europe/London -e PUBLIC_URL=http://192.168.1.139:4568 \
+  -e TZ=Europe/London -e PUBLIC_URL=http://meals.local:4568 \
   -v mealplan_data:/data trmnl-meal-plan:latest
 ```
 
-Open `http://<server>:4568`, set the admin password, then add foods, build plans and set the schedule. Data lives in the `mealplan_data` volume (`/data/mealplan.sqlite`).
+Open `http://meals.local:4568` (or `http://<server>:4568`), set the admin password, then add foods, build plans and set the schedule. Data lives in the `mealplan_data` volume (`/data/mealplan.sqlite`).
+
+## Local names (home Wi-Fi only)
+
+`deploy/local-names` is a tiny container that asks the NAS's own avahi-daemon to announce extra mDNS names, so devices on the home network can use:
+
+- `http://meals.local:4568` for Meal Plan Board
+- `http://trmnl.local:4567` for larapaper
+
+mDNS names only resolve on the local network; nothing is published to the internet. Change `NAMES` or `IP` to suit.
+
+```bash
+docker build -t nas-local-names:latest deploy/local-names
+docker run -d --name nas-local-names --restart always \
+  -e IP=192.168.1.139 -e NAMES="meals trmnl" \
+  -v /run/dbus/system_bus_socket:/run/dbus/system_bus_socket nas-local-names:latest
+```
 
 To update after pulling changes, rebuild the image, remove the container and run it again. The volume keeps your data.
 
