@@ -15,13 +15,14 @@ services:
       - larapaper
     restart: unless-stopped
 
-  # HTTPS on port 4568 with a certificate from Caddy's local CA (home network only).
+  # HTTPS on ports 4568 (meals) and 4569 (larapaper) with a certificate from Caddy's local CA (home network only).
   # Plain http:// on the same port redirects to https://. Trust page: /trust
   https:
     image: caddy:2.8.4-alpine
     container_name: meals-https
     ports:
       - "4568:4568"
+      - "4569:4569"
     volumes:
       - ./deploy/https:/etc/caddy:ro
       - ./deploy/https/site:/srv:ro

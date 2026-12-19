@@ -45,7 +45,7 @@ docker run -d --name trmnl-meal-plan --restart unless-stopped \
   -v mealplan_data:/data trmnl-meal-plan:latest
 
 docker run -d --name meals-https --restart unless-stopped \
-  --network larapaper_default -p 4568:4568 \
+  --network larapaper_default -p 4568:4568 -p 4569:4569 \
   -v $PWD/deploy/https:/etc/caddy:ro -v $PWD/deploy/https/site:/srv:ro \
   -v meals_caddy_data:/data caddy:2.8.4-alpine
 ```
@@ -54,10 +54,13 @@ Open `https://meals.local:4568`, set the admin password, then add foods, build p
 
 ## HTTPS (home network only)
 
-`deploy/https` runs [Caddy](https://caddyserver.com) in front of the app on port 4568:
+`deploy/https` runs [Caddy](https://caddyserver.com) as an HTTPS front door:
+
+- `https://meals.local:4568` serves Meal Plan Board.
+- `https://trmnl.local:4569` serves larapaper. Port 4567 stays plain HTTP because the TRMNL device talks to it directly. Larapaper needs `TRUSTED_PROXIES=172.18.0.0/16` in its environment so it builds `https://` links behind the proxy.
 
 - Certificates come from Caddy's own local certificate authority (`tls internal`). Nothing is requested from the internet. The CA lives in the `meals_caddy_data` volume, so keep that volume or devices will need to trust a new CA.
-- Plain `http://` on the same port redirects to `https://`, so old links keep working.
+- Plain `http://` on ports 4568 and 4569 redirects to `https://`.
 - Each device trusts the CA once. Open `https://meals.local:4568/trust` (accept the one-time warning), download the certificate and follow the steps for that device. On iPhone you must also switch it on under Settings → General → About → Certificate Trust Settings.
 - Edit `deploy/https/Caddyfile` to add names, then `docker restart meals-https`.
 
@@ -66,7 +69,7 @@ Open `https://meals.local:4568`, set the admin password, then add foods, build p
 `deploy/local-names` is a tiny container that asks the NAS's own avahi-daemon to announce extra mDNS names, so devices on the home network can use:
 
 - `https://meals.local:4568` for Meal Plan Board
-- `http://trmnl.local:4567` for larapaper
+- `https://trmnl.local:4569` for larapaper in a browser (`http://trmnl.local:4567` is the device port)
 
 mDNS names only resolve on the local network; nothing is published to the internet. Change `NAMES` or `IP` to suit.
 

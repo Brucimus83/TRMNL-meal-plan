@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Trust this device · Meal Plan Board</title>
+<title>Trust this device · Home NAS</title>
 <style>
   :root { --bg:#f3f5f4; --fg:#1d2623; --muted:#5d6b66; --line:#d6dedb; --accent:#2f6f62; --surface:#fff; }
   @media (prefers-color-scheme: dark) { :root { --bg:#121816; --fg:#e4ebe8; --muted:#9aaba5; --line:#2c3834; --accent:#7cc4b2; --surface:#1a2220; } }
@@ -19,8 +19,9 @@
 </head>
 <body>
 <main>
-  <h1>Trust Meal Plan Board on this device</h1>
-  <p class="muted">Meal Plan Board uses a certificate made by your NAS, so it only works on your home Wi-Fi. Each phone or computer needs to trust it once. After that the site opens normally with a padlock.</p>
+  <h1>Trust the home NAS on this device</h1>
+  <p class="muted">Meal Plan Board and larapaper use a certificate made by your NAS, so they only work on your home Wi-Fi. Each phone or computer needs to trust it once. After that both sites open normally with a padlock:</p>
+  <p><a href="https://meals.local:4568">https://meals.local:4568</a> · Meal Plan Board<br><a href="https://trmnl.local:4569">https://trmnl.local:4569</a> · larapaper</p>
   <a class="btn" href="/ca.crt">Download the certificate</a>
 
   <section>
@@ -29,7 +30,7 @@
       <li>Tap <b>Download the certificate</b> above, then tap <b>Allow</b>.</li>
       <li>Open <b>Settings</b>. Tap <b>Profile Downloaded</b> near the top (or go to General → VPN &amp; Device Management), then tap <b>Install</b>.</li>
       <li>Go to <b>Settings → General → About → Certificate Trust Settings</b> and switch on <b>Meal Plan Board Home CA</b>.</li>
-      <li>Open <a href="/">meals.local:4568</a> again.</li>
+      <li>Open the site again. Close and reopen Safari if it still warns.</li>
     </ol>
   </section>
 
@@ -56,7 +57,7 @@
       <li>Pick <b>Local Machine</b>, then place it in <b>Trusted Root Certification Authorities</b>.</li>
     </ol>
   </section>
-  <p class="muted">This certificate only lets your devices trust sites your NAS vouches for. Remove it from the same settings screens if you ever stop using Meal Plan Board.</p>
+  <p class="muted">This certificate only lets your devices trust sites your NAS vouches for. Remove it from the same settings screens if you ever stop using these sites.</p>
 </main>
 </body>
 </html>

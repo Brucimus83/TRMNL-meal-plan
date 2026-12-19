@@ -1,12 +1,20 @@
-# HTTPS front door for Meal Plan Board on the home network.
+# HTTPS front door for the home network.
+#   https://meals.local:4568  -> Meal Plan Board
+#   https://trmnl.local:4569  -> larapaper (port 4567 stays plain HTTP for the TRMNL device)
 # - Certificates come from Caddy's own local CA ("tls internal"); nothing is requested from the internet.
-# - Plain http:// requests on the same port are redirected to https://.
-# - Trust the CA once per device: open https://meals.local:4568/trust
+# - Plain http:// requests on these ports are redirected to https://.
+# - Trust the CA once per device: open /trust on either site.
 {
 	auto_https disable_redirects
 	skip_install_trust
 	default_sni 192.168.1.139
 	servers :4568 {
+		listener_wrappers {
+			http_redirect
+			tls
+		}
+	}
+	servers :4569 {
 		listener_wrappers {
 			http_redirect
 			tls
@@ -19,9 +27,7 @@
 	}
 }
 
-https://meals.local:4568, https://192.168.1.139:4568, https://localhost:4568 {
-	tls internal
-
+(trust) {
 	# Root certificate for devices to install
 	handle /ca.crt {
 		root * /data/caddy/pki/authorities/local
@@ -36,8 +42,22 @@ https://meals.local:4568, https://192.168.1.139:4568, https://localhost:4568 {
 		rewrite * /trust.html
 		file_server
 	}
+}
+
+https://meals.local:4568, https://192.168.1.139:4568, https://localhost:4568 {
+	tls internal
+	import trust
 
 	handle {
 		reverse_proxy trmnl-meal-plan:80
+	}
+}
+
+https://trmnl.local:4569, https://192.168.1.139:4569, https://localhost:4569 {
+	tls internal
+	import trust
+
+	handle {
+		reverse_proxy larapaper-app-1:8080
 	}
 }
