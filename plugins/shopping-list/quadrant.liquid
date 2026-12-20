@@ -1,0 +1,18 @@
+<div class="layout layout--col layout--stretch">
+  {% if count > 0 %}
+  <div class="sl-wrap">
+  {% assign shown = 0 %}
+  <div class="sl-cols sl-cols--2 sl-sm">
+    {% for r in rows limit: 11 %}{% if r.kind == 'aisle' %}{% unless forloop.last %}<div class="sl-aisle">{{ r.text }}</div>{% endunless %}{% else %}{% assign shown = shown | plus: 1 %}<div class="sl-it"><span class="sl-box"></span><span>{{ r.text }}{% if r.qty and r.qty != '' %} <span class="sl-qty">· {{ r.qty }}</span>{% endif %}</span></div>{% endif %}{% endfor %}
+  </div>
+  {% assign more = count | minus: shown %}
+  {% if more > 0 %}<div class="sl-more">+ {{ more }} more</div>{% endif %}
+  </div>
+  {% else %}
+  <div class="sl-empty">Nothing on the list</div>
+  {% endif %}
+</div>
+<div class="title_bar">
+  <span class="title">{{ title }}</span>
+  <span class="instance">{{ count }}</span>
+</div>

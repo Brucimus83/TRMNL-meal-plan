@@ -1,0 +1,19 @@
+<div class="layout layout--col layout--stretch" lang="en">
+  {% if has_any %}
+  <div class="fd-cols">
+    {% for d in days %}
+    <div class="fd-col fd-col--{{ d.state }}">
+      <div class="fd-day">{% if d.is_today %}Tonight{% else %}{{ d.dow }}{% endif %}</div>
+      <div class="fd-dish">{% if d.dish != '' %}{{ d.dish }}{% else %}<span class="fd-none">–</span>{% endif %}</div>
+      {% if d.note and d.note != '' %}<div class="fd-note">{{ d.note }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="fd-empty">No dinners planned this week</div>
+  {% endif %}
+</div>
+<div class="title_bar">
+  <span class="title">{{ title }}</span>
+  <span class="instance">{{ week_label }}</span>
+</div>

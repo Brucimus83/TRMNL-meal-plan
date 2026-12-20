@@ -63,23 +63,68 @@ function json_out(mixed $data, int $status = 200): never
     exit;
 }
 
+const BRAND = 'Russell TRMNL Management';
+
+/*
+ * Menus, one per plugin. Each group: [name, short name for the phone tab bar, icon, pages].
+ * Pages: page id (passed to page() as $active) => [href, label].
+ */
+const NAV = [
+    ['Meal Plan', 'Meal Plan', '<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1.5-4 4-4 8h4"/>', [
+        'Today' => ['/', 'Today'],
+        'History' => ['/history', 'History'],
+        'Templates' => ['/plans', 'Templates'],
+        'Foods' => ['/foods', 'Foods'],
+        'Schedule' => ['/schedule', 'Schedule'],
+        'MealSettings' => ['/meal-plan/settings', 'Settings'],
+    ]],
+    ['Shopping list', 'Shopping', '<path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>', [
+        'Shopping' => ['/shopping', 'Shopping list'],
+    ]],
+    ['Family dinners', 'Dinners', '<path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2zM2 11h20M9 4c0 1.5 1 1.5 1 3M14 4c0 1.5 1 1.5 1 3"/>', [
+        'Dinners' => ['/dinners', 'Family dinners'],
+    ]],
+    ['Sun Tzu', 'Sun Tzu', '<path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6zM6 4a2 2 0 0 0-2 2v1h2M10 9h5M10 13h5"/>', [
+        'SunTzu' => ['/sun-tzu', 'Sun Tzu'],
+    ]],
+    ['Settings', 'Settings', '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>', [
+        'Settings' => ['/settings', 'Settings'],
+    ]],
+];
+
+/** Sidebar (wide screens), bottom tab bar (phones) and, on phones, the current plugin's page tabs. */
+function nav_html(string $active): array
+{
+    $icon = fn(string $p) => '<svg viewBox="0 0 24 24" aria-hidden="true">' . $p . '</svg>';
+    $cur = fn(bool $on) => $on ? ' class="on" aria-current="page"' : '';
+    $side = $tabs = $sub = '';
+    foreach (NAV as [$name, $short, $svg, $pages]) {
+        $inGroup = isset($pages[$active]);
+        $first = reset($pages)[0];
+        $tabs .= '<a href="' . $first . '"' . ($inGroup ? ' class="on"' : '') . '>' . $icon($svg) . '<span>' . h($short) . '</span></a>';
+        if (count($pages) === 1) {
+            $side .= '<a href="' . $first . '"' . $cur($inGroup) . '>' . $icon($svg) . '<span>' . h($name) . '</span></a>';
+            continue;
+        }
+        $side .= '<div class="side-h">' . $icon($svg) . '<span>' . h($name) . '</span></div>';
+        foreach ($pages as $id => [$href, $label]) {
+            $side .= '<a class="sub' . ($id === $active ? ' on" aria-current="page"' : '"') . ' href="' . $href . '"><span>' . h($label) . '</span></a>';
+            if ($inGroup) {
+                $sub .= '<a href="' . $href . '"' . $cur($id === $active) . '>' . h($label) . '</a>';
+            }
+        }
+    }
+    return [$side, $tabs, $sub ? '<nav class="subnav" aria-label="' . h('Pages') . '">' . $sub . '</nav>' : ''];
+}
+
 function page(string $title, string $body, string $active = ''): never
 {
     $nav = '';
+    $tabs = '';
+    $subnav = '';
     $logout = '';
     if (is_logged_in()) {
-        $icons = [
-            'Today' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-            'History' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-            'Templates' => '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
-            'Foods' => '<circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/>',
-            'Schedule' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
-            'Settings' => '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
-        ];
-        foreach (['/' => 'Today', '/history' => 'History', '/plans' => 'Templates', '/foods' => 'Foods', '/schedule' => 'Schedule', '/settings' => 'Settings'] as $href => $label) {
-            $on = $active === $label ? ' class="on" aria-current="page"' : '';
-            $nav .= "<a href=\"$href\"$on><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">{$icons[$label]}</svg><span>" . h($label) . '</span></a>';
-        }
+        [$nav, $tabs, $subnav] = nav_html($active);
         $logout = '<form method="post" action="/logout" class="logout">' . csrf_field() . '<button type="submit" class="link">Log out</button></form>';
     }
     $flash = '';
@@ -87,6 +132,7 @@ function page(string $title, string $body, string $active = ''): never
         $flash = '<div class="flash flash-' . h($f[0]) . '" role="status">' . h($f[1]) . '</div>';
     }
     $t = h($title);
+    $brand = h(BRAND);
     echo <<<HTML
     <!doctype html>
     <html lang="en">
@@ -96,19 +142,20 @@ function page(string $title, string $body, string $active = ''): never
     <meta name="theme-color" content="#2f6f62">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="Meals">
+    <meta name="apple-mobile-web-app-title" content="TRMNL">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
     <link rel="apple-touch-icon" href="/icon-180.png">
-    <title>$t · Meal Plan Board</title>
-    <link rel="stylesheet" href="/style.css?v=7">
+    <title>$t · $brand</title>
+    <link rel="stylesheet" href="/style.css?v=8">
     </head>
     <body>
-    <header class="mtop"><a class="brand" href="/">Meal Plan Board</a>$logout</header>
+    <header class="mtop"><a class="brand" href="/">$brand</a>$logout</header>
     <div class="app">
-      <nav class="side" aria-label="Main"><a class="brand" href="/">Meal Plan Board</a>$nav<div class="side-foot">$logout</div></nav>
-      <main class="main">$flash$body</main>
+      <nav class="side" aria-label="Main"><a class="brand" href="/">$brand</a>$nav<div class="side-foot">$logout</div></nav>
+      <nav class="tabs" aria-label="Plugins">$tabs</nav>
+      <main class="main">$subnav$flash$body</main>
     </div>
     <script>
     // Scale the 800x480 e-ink preview down to fit narrow screens.

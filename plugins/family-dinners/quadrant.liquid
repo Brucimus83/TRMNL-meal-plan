@@ -1,0 +1,11 @@
+<div class="layout layout--col layout--stretch">
+  <div class="fd-big">
+    <span class="fd-label">Tonight</span>
+    <span class="fd-dish">{% if tonight and tonight.dish != '' %}{{ tonight.dish }}{% else %}Not planned yet{% endif %}</span>
+    {% if tonight and tonight.note and tonight.note != '' %}<span class="fd-note">{{ tonight.note }}</span>{% endif %}
+    {% if tomorrow %}<span class="fd-next">Tomorrow: <b>{{ tomorrow.dish }}</b></span>{% endif %}
+  </div>
+</div>
+<div class="title_bar">
+  <span class="title">{{ title }}</span>
+</div>

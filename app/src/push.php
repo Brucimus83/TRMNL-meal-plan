@@ -1,29 +1,32 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Send today's display data to larapaper's webhook for the Meal Plan plugin.
+/*
+ * Instant updates: send a plugin's data to its larapaper webhook.
  *
  * Larapaper drops its cached screen image when the data changes, so the TRMNL
- * shows the new data on its next wake. The payload is the same calorie-free
- * display_payload() the polling feed returns.
+ * shows the new data on its next wake. Each plugin keeps its own settings,
+ * prefixed: '' for the Meal Plan (webhook_url, push_hash, …), 'shopping_' and
+ * 'dinners_' for the other two.
  *
- * Skips the request when nothing visible changed since the last successful push,
+ * A push is skipped when nothing visible changed since the last successful one,
  * unless $force is true.
  */
-function push_display(bool $force = false): array
+
+const PUSH_PLUGINS = ['' => 'Meal Plan', 'shopping_' => 'Shopping list', 'dinners_' => 'Family dinners'];
+
+function push_payload(string $prefix, array $payload, bool $force = false): array
 {
-    $url = trim((string) setting('webhook_url', ''));
+    $url = trim((string) setting($prefix . 'webhook_url', ''));
     if ($url === '') {
         return ['status' => 'off'];
     }
 
-    $payload = display_payload();
     $compare = $payload;
     unset($compare['updated_at']); // changes every minute; not worth a push on its own
     $hash = hash('sha256', json_encode($compare));
 
-    if (!$force && hash_equals((string) setting('push_hash', ''), $hash)) {
+    if (!$force && hash_equals((string) setting($prefix . 'push_hash', ''), $hash)) {
         return ['status' => 'unchanged'];
     }
 
@@ -45,12 +48,34 @@ function push_display(bool $force = false): array
 
     $now = (new DateTimeImmutable('now', tz()))->format('Y-m-d H:i:s');
     if ($code >= 200 && $code < 300) {
-        set_setting('push_hash', $hash);
-        set_setting('push_last_ok', $now);
-        set_setting('push_last_error', '');
+        set_setting($prefix . 'push_hash', $hash);
+        set_setting($prefix . 'push_last_ok', $now);
+        set_setting($prefix . 'push_last_error', '');
         return ['status' => 'sent'];
     }
     $err = $code ? "HTTP $code: " . mb_substr(trim(strip_tags((string) $resp)), 0, 200) : 'Could not reach larapaper';
-    set_setting('push_last_error', "$now · $err");
+    set_setting($prefix . 'push_last_error', "$now · $err");
     return ['status' => 'error', 'error' => $err];
+}
+
+/** Today's meal plan. The payload never contains calories (see display_payload). */
+function push_display(bool $force = false): array
+{
+    return push_payload('', display_payload(), $force);
+}
+
+function push_shopping(bool $force = false): array
+{
+    return push_payload('shopping_', shopping_payload(), $force);
+}
+
+function push_dinners(bool $force = false): array
+{
+    return push_payload('dinners_', dinners_payload(), $force);
+}
+
+/** Push every plugin whose data changed. Returns [prefix => result]. */
+function push_all(bool $force = false): array
+{
+    return ['' => push_display($force), 'shopping_' => push_shopping($force), 'dinners_' => push_dinners($force)];
 }

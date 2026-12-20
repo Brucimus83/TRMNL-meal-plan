@@ -17,7 +17,9 @@ if ($path === '/health') {
     json_out(['ok' => true]);
 }
 
-if ($path === '/api/today' || $path === '/api/display') {
+// Polling feeds for the three larapaper plugins. All use the same display token.
+$feeds = ['/api/today' => 'display_payload', '/api/display' => 'display_payload', '/api/shopping' => 'shopping_payload', '/api/dinners' => 'dinners_payload'];
+if (isset($feeds[$path])) {
     $token = (string) ($_GET['token'] ?? '');
     $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
     if ($token === '' && str_starts_with($auth, 'Bearer ')) {
@@ -26,7 +28,7 @@ if ($path === '/api/today' || $path === '/api/display') {
     if (!hash_equals((string) setting('api_token'), $token)) {
         json_out(['error' => 'Invalid or missing token'], 401);
     }
-    json_out(display_payload());
+    json_out($feeds[$path]());
 }
 
 // Read by the suntzu-api container. Only says which joke sources are switched on.
@@ -51,7 +53,7 @@ if ($method === 'POST') {
             try {
                 // Days nobody has changed yet pick up template, food and schedule edits.
                 days_resync();
-                push_display();
+                push_all();
             } catch (Throwable) {
             }
         });
@@ -851,18 +853,60 @@ if ($path === '/schedule') {
     page('Schedule', $body, 'Schedule');
 }
 
-// ---------- Settings ----------
+// ---------- Instant updates (shared by every plugin's settings) ----------
 
-if ($path === '/settings' && $method === 'POST') {
+/** POST handler for a plugin's webhook form. $prefix as in push.php. */
+function save_webhook(string $prefix, string $back): never
+{
+    $url = post('webhook_url');
+    if ($url !== '' && !preg_match('#^https?://#', $url)) {
+        flash('The webhook URL must start with http:// or https://.', 'err');
+        redirect($back);
+    }
+    set_setting($prefix . 'webhook_url', $url);
+    if ($url === '') {
+        flash('Instant updates turned off. larapaper will poll for changes instead.');
+    } else {
+        $r = push_payload($prefix, ['' => 'display_payload', 'shopping_' => 'shopping_payload', 'dinners_' => 'dinners_payload'][$prefix](), true);
+        flash($r['status'] === 'sent' ? 'Saved and sent to larapaper. The screen updates the next time the TRMNL wakes.' : 'Saved, but sending failed: ' . ($r['error'] ?? 'unknown error'), $r['status'] === 'sent' ? 'ok' : 'err');
+    }
+    redirect($back);
+}
+
+function push_status(string $prefix): string
+{
+    if (setting($prefix . 'webhook_url', '') === '') {
+        return '<span class="muted">Off.</span>';
+    }
+    return 'Last sent: <b>' . h(setting($prefix . 'push_last_ok', '') ?: 'never') . '</b>'
+        . (setting($prefix . 'push_last_error', '') !== '' ? '<br><span style="color:var(--err)">Last problem: ' . h(setting($prefix . 'push_last_error')) . '</span>' : '');
+}
+
+/** Webhook card for a plugin's settings. */
+function webhook_card(string $prefix, string $action, string $plugin): string
+{
+    return '<form method="post" action="' . $action . '" class="card grid-form" id="updates">' . csrf_field() . '<input type="hidden" name="action" value="push">'
+        . '<h2 class="span">Instant screen updates</h2>'
+        . '<p class="muted span">When this is set, changes are sent to the ' . h($plugin) . ' plugin in larapaper straight away. The TRMNL shows them the next time it wakes.</p>'
+        . '<label class="span">larapaper webhook URL<input name="webhook_url" id="' . h($prefix) . 'webhook-url" value="' . h(setting($prefix . 'webhook_url', '')) . '" placeholder="http://larapaper-app-1:8080/api/custom_plugins/…"></label>'
+        . '<p class="small span">' . push_status($prefix) . '</p>'
+        . '<div class="span"><button class="btn solid" type="submit">Save and send now</button></div></form>';
+}
+
+function feed_url(string $path): string
+{
+    // larapaper polls the app directly on the Docker network, not through HTTPS.
+    return rtrim(getenv('FEED_BASE_URL') ?: 'http://trmnl-meal-plan', '/') . $path . '?token=' . setting('api_token');
+}
+
+// ---------- Meal Plan settings ----------
+
+if ($path === '/meal-plan/settings' && $method === 'POST') {
     $action = post('action');
-    if ($action === 'general') {
-        try {
-            new DateTimeZone(post('timezone'));
-            set_setting('timezone', post('timezone'));
-        } catch (Exception) {
-            flash('That timezone isn\'t recognised. Use a name like Europe/London.', 'err');
-            redirect('/settings');
-        }
+    if ($action === 'push') {
+        save_webhook('', '/meal-plan/settings#updates');
+    }
+    if ($action === 'display') {
         set_setting('display_title', post('display_title') ?: 'Meal Plan');
         set_setting('show_portions', isset($_POST['show_portions']) ? '1' : '0');
         set_setting('kcal_target', (string) max(0, (int) post('kcal_target', '0')));
@@ -875,7 +919,7 @@ if ($path === '/settings' && $method === 'POST') {
             $hit = $geo['results'][0] ?? null;
             if (!$hit) {
                 flash("Couldn't find “{$place}”. Try adding the county, or a nearby town.", 'err');
-                redirect('/settings');
+                redirect('/meal-plan/settings');
             }
             set_setting('weather_place', $place);
             set_setting('weather_lat', (string) $hit['latitude']);
@@ -888,7 +932,274 @@ if ($path === '/settings' && $method === 'POST') {
                 q('UPDATE slots SET label = ?, time = ? WHERE key = ?', [$label, $time, $s['key']]);
             }
         }
-        flash('Settings saved.');
+        flash('Meal Plan settings saved.');
+    }
+    redirect('/meal-plan/settings');
+}
+
+if ($path === '/meal-plan/settings') {
+    $slotRows = '';
+    foreach (slots() as $s) {
+        $k = h($s['key']);
+        $slotRows .= '<div class="slot-row"><input name="slot_label[' . $k . ']" id="slot-label-' . $k . '" value="' . h($s['label']) . '" aria-label="Meal name">'
+            . '<input type="time" name="slot_time[' . $k . ']" id="slot-time-' . $k . '" value="' . h($s['time']) . '" aria-label="Time"></div>';
+    }
+    $body = '<div class="top"><h1>Meal Plan settings</h1></div>'
+        . '<form method="post" class="card grid-form">' . csrf_field() . '<input type="hidden" name="action" value="display">'
+        . '<h2 class="span">Display</h2>'
+        . '<label class="span2">Title on display<input name="display_title" id="display-title" value="' . h(setting('display_title')) . '"></label>'
+        . '<label class="span2">Weather for <span class="muted">(leave empty to hide)</span><input name="weather_place" id="weather-place" value="' . h(setting('weather_place', '')) . '" placeholder="Gamlingay"></label>'
+        . '<p class="span muted small">' . (($w = weather()) ? 'Now: ' . h($w['text']) . '. ' : '') . 'Forecast from Open-Meteo. Location ' . h(setting('weather_lat')) . ', ' . h(setting('weather_lon')) . '</p>'
+        . '<label class="check span"><input type="checkbox" name="show_portions" id="show-portions"' . (setting('show_portions') === '1' ? ' checked' : '') . '> Show portions on the display</label>'
+        . '<label class="span2">Daily calorie target <span class="muted">(admin only, optional)</span><input type="number" name="kcal_target" id="kcal-target" min="0" step="10" inputmode="numeric" value="' . (kcal_target() ?? '') . '" placeholder="e.g. 2200"></label>'
+        . '<p class="span2 muted small" style="align-self:end">Shown on Today and as a line on the History chart. Leave empty for none.</p>'
+        . '<div class="span"><h3>Meals and times</h3><p class="muted small">The display highlights a meal from its start time until the next meal starts.</p><div class="slot-grid">' . $slotRows . '</div></div>'
+        . '<div class="span"><button class="btn solid" type="submit">Save settings</button></div></form>'
+        . '<section class="card"><h2>larapaper connection</h2><p class="muted">Use this as the polling URL of the Meal Plan plugin in larapaper. It returns meal names and portions only, never calories. The token is shared by all three plugins; you can change it in <a href="/settings#token">Settings</a>.</p>'
+        . '<pre class="code">' . h(feed_url('/api/today')) . '</pre></section>'
+        . webhook_card('', '/meal-plan/settings', 'Meal Plan');
+    page('Meal Plan settings', $body, 'MealSettings');
+}
+
+// ---------- Sun Tzu ----------
+
+if ($path === '/sun-tzu' && $method === 'POST') {
+    $on = array_values(array_intersect(array_keys(SUNTZU_SOURCES), (array) ($_POST['suntzu'] ?? [])));
+    if (!$on) {
+        flash('Keep at least one joke source switched on.', 'err');
+        redirect('/sun-tzu');
+    }
+    set_setting('suntzu_sources', implode(',', $on));
+    flash('Sun Tzu sources saved. The next quote uses them (larapaper fetches one every 30 minutes).');
+    redirect('/sun-tzu');
+}
+
+if ($path === '/sun-tzu') {
+    $rows = '';
+    foreach (SUNTZU_SOURCES as $k => $s) {
+        $rows .= '<label class="check span"><input type="checkbox" name="suntzu[]" value="' . h($k) . '" id="suntzu-' . h($k) . '"'
+            . (in_array($k, suntzu_enabled(), true) ? ' checked' : '') . '> <span><b>' . h($s[0]) . '</b> <span class="muted small">' . h($s[2]) . '</span></span></label>';
+    }
+    $body = '<div class="top"><h1>Sun Tzu</h1></div>'
+        . '<p class="muted">A random joke from the sources switched on here, credited to &ldquo;Sun Tzu, <i>The Art of War</i>&rdquo;, beside his portrait. larapaper fetches a new one every 30 minutes.</p>'
+        . '<form method="post" class="card grid-form" id="suntzu">' . csrf_field()
+        . '<h2 class="span">Joke sources</h2>'
+        . '<p class="muted span small">Every joke also passes a kitchen word filter: no food, eating, bodies, alcohol or toilet humour.</p>'
+        . $rows
+        . '<div class="span"><button class="btn solid" type="submit">Save sources</button></div></form>';
+    page('Sun Tzu', $body, 'SunTzu');
+}
+
+// ---------- Shopping list ----------
+
+if (preg_match('#^/shopping(?:/(\d+))?/([a-z-]+)$#', $path, $m) && $method === 'POST') {
+    $id = (int) $m[1];
+    $act = $m[2];
+    $back = '/shopping';
+    if ($act === 'add' || $act === 'readd') {
+        $name = trim(post('name'));
+        if ($name === '') {
+            flash('Type what to buy.', 'err');
+            redirect($back);
+        }
+        $name = mb_substr($name, 0, 60);
+        $aisle = post('aisle');
+        if (!isset(AISLES[$aisle])) {
+            $aisle = shopping_guess_aisle($name);
+        }
+        $exists = q('SELECT id FROM shopping_items WHERE cleared = 0 AND name = ? COLLATE NOCASE', [$name])->fetchColumn();
+        if ($exists) {
+            q('UPDATE shopping_items SET bought = 0, done_at = NULL, qty = CASE WHEN ? <> \'\' THEN ? ELSE qty END WHERE id = ?', [post('qty'), mb_substr(post('qty'), 0, 20), $exists]);
+            flash('“' . $name . '” is already on the list.');
+        } else {
+            q('INSERT INTO shopping_items (name, qty, aisle) VALUES (?, ?, ?)', [$name, mb_substr(post('qty'), 0, 20), $aisle]);
+        }
+        redirect($back . '#add');
+    }
+    if ($act === 'toggle' && $id) {
+        q("UPDATE shopping_items SET bought = 1 - bought, done_at = CASE WHEN bought = 0 THEN datetime('now') ELSE NULL END WHERE id = ? AND cleared = 0", [$id]);
+        redirect($back . '#i' . $id);
+    }
+    if ($act === 'update' && $id) {
+        $name = trim(post('name'));
+        if ($name !== '') {
+            q('UPDATE shopping_items SET name = ?, qty = ?, aisle = ? WHERE id = ?', [mb_substr($name, 0, 60), mb_substr(post('qty'), 0, 20), isset(AISLES[post('aisle')]) ? post('aisle') : 'other', $id]);
+        }
+        redirect($back . '#i' . $id);
+    }
+    if ($act === 'delete' && $id) {
+        q('DELETE FROM shopping_items WHERE id = ?', [$id]);
+        redirect($back);
+    }
+    if ($act === 'clear-bought') {
+        $n = q('UPDATE shopping_items SET cleared = 1 WHERE bought = 1 AND cleared = 0')->rowCount();
+        flash($n ? "Cleared $n bought " . ($n === 1 ? 'item' : 'items') . '.' : 'Nothing bought to clear.');
+        redirect($back);
+    }
+    if ($act === 'clear-all' && isset($_POST['confirm'])) {
+        q('UPDATE shopping_items SET cleared = 1 WHERE cleared = 0');
+        flash('The list is empty.');
+        redirect($back);
+    }
+    if ($act === 'settings') {
+        if (post('action') === 'push') {
+            save_webhook('shopping_', '/shopping#updates');
+        }
+        set_setting('shopping_title', post('title') ?: 'Shopping list');
+        flash('Saved.');
+        redirect($back . '#settings');
+    }
+    redirect($back);
+}
+
+if ($path === '/shopping') {
+    $open = shopping_open();
+    $toBuy = 0;
+    $bought = 0;
+    foreach ($open as $items) {
+        foreach ($items as $i) {
+            $i['bought'] ? $bought++ : $toBuy++;
+        }
+    }
+    $aisleOpts = fn(string $sel = '') => implode('', array_map(fn($k, $v) => '<option value="' . $k . '"' . ($k === $sel ? ' selected' : '') . '>' . h($v) . '</option>', array_keys(AISLES), AISLES));
+    $list = '';
+    foreach ($open as $aisle => $items) {
+        $list .= '<section class="aisle"><h3>' . h(AISLES[$aisle]) . '</h3><ul class="shop">';
+        foreach ($items as $i) {
+            $id = (int) $i['id'];
+            $list .= '<li id="i' . $id . '" class="' . ($i['bought'] ? 'got' : '') . '">'
+                . '<form method="post" action="/shopping/' . $id . '/toggle">' . csrf_field() . '<button class="tick" type="submit" aria-pressed="' . ($i['bought'] ? 'true' : 'false') . '" aria-label="' . ($i['bought'] ? 'Mark not bought: ' : 'Mark bought: ') . h($i['name']) . '"></button></form>'
+                . '<span class="nm">' . h($i['name']) . ($i['qty'] !== '' ? ' <span class="muted">· ' . h($i['qty']) . '</span>' : '') . '</span>'
+                . '<details class="edit"><summary class="btn small">Edit</summary>'
+                . '<form method="post" action="/shopping/' . $id . '/update" class="shop-edit">' . csrf_field()
+                . '<input name="name" id="name-' . $id . '" value="' . h($i['name']) . '" aria-label="Name" required>'
+                . '<input name="qty" id="qty-' . $id . '" value="' . h($i['qty']) . '" placeholder="How many" aria-label="How many">'
+                . '<select name="aisle" id="aisle-' . $id . '" aria-label="Aisle">' . $aisleOpts($i['aisle']) . '</select>'
+                . '<div class="row"><button class="btn solid" type="submit">Save</button></div></form>'
+                . '<form method="post" action="/shopping/' . $id . '/delete">' . csrf_field() . '<button class="btn danger" type="submit">Remove</button></form>'
+                . '</details></li>';
+        }
+        $list .= '</ul></section>';
+    }
+    if ($list === '') {
+        $list = '<p class="muted">The list is empty.</p>';
+    }
+    $recent = '';
+    foreach (shopping_recent(12) as $r) {
+        $recent .= '<form method="post" action="/shopping/readd">' . csrf_field() . '<input type="hidden" name="name" value="' . h($r['name']) . '"><input type="hidden" name="aisle" value="' . h($r['aisle']) . '"><button class="chip-b" type="submit">+ ' . h($r['name']) . '</button></form>';
+    }
+    $body = '<div class="top"><div><h1>Shopping list</h1><p class="muted">' . $toBuy . ' to buy' . ($bought ? " · $bought ticked off" : '') . '</p></div></div>'
+        . '<form method="post" action="/shopping/add" class="card shop-add" id="add">' . csrf_field()
+        . '<label>Item<input name="name" id="shop-name" required maxlength="60" autocomplete="off" placeholder="e.g. Milk"></label>'
+        . '<div class="add-row"><input name="qty" id="shop-qty" maxlength="20" placeholder="How many?" aria-label="How many (optional)">'
+        . '<select name="aisle" id="shop-aisle" aria-label="Aisle"><option value="">Aisle: auto</option>' . $aisleOpts() . '</select></div>'
+        . '<button class="btn solid add-submit" type="submit">Add to list</button></form>'
+        . ($recent !== '' ? '<section class="card"><h2>Buy again</h2><div class="chip-row">' . $recent . '</div></section>' : '')
+        . '<section class="card"><div class="sh"><h2>On the list</h2>'
+        . ($bought ? '<form method="post" action="/shopping/clear-bought">' . csrf_field() . '<button class="btn" type="submit">Clear ' . $bought . ' bought</button></form>' : '') . '</div>'
+        . '<p class="muted small">Tick items as you buy them. Ticked items leave the TRMNL straight away and stay here, greyed out, until you clear them.</p>'
+        . $list
+        . ($toBuy + $bought ? '<details class="danger-zone"><summary class="small muted">Empty the whole list</summary><form method="post" action="/shopping/clear-all" class="row">' . csrf_field() . '<label class="check"><input type="checkbox" name="confirm" id="clear-all-confirm" required> Yes, remove everything</label><button class="btn danger" type="submit">Empty list</button></form></details>' : '')
+        . '</section>'
+        . '<form method="post" action="/shopping/settings" class="card grid-form" id="settings">' . csrf_field()
+        . '<h2 class="span">Display</h2>'
+        . '<label class="span2">Title on display<input name="title" id="shopping-title" value="' . h(setting('shopping_title', 'Shopping list')) . '"></label>'
+        . '<p class="span2 muted small" style="align-self:end">Polling URL for larapaper: <code>' . h(feed_url('/api/shopping')) . '</code></p>'
+        . '<div class="span"><button class="btn solid" type="submit">Save</button></div></form>'
+        . str_replace('action="/shopping"', 'action="/shopping/settings"', webhook_card('shopping_', '/shopping', 'Shopping list'));
+    page('Shopping list', $body, 'Shopping');
+}
+
+// ---------- Family dinners ----------
+
+if ($path === '/dinners' && $method === 'POST') {
+    $monday = week_start(valid_date(post('week')) ? post('week') : today_str());
+    $back = '/dinners?w=' . $monday;
+    $action = post('action');
+    if ($action === 'push') {
+        save_webhook('dinners_', '/dinners#updates');
+    }
+    if ($action === 'settings') {
+        set_setting('dinners_title', post('title') ?: 'Family dinners');
+        flash('Saved.');
+        redirect($back . '#settings');
+    }
+    $week = array_keys(dinners_week($monday));
+    if ($action === 'save') {
+        foreach ($week as $date) {
+            $dish = mb_substr(trim((string) ($_POST['dish'][$date] ?? '')), 0, 60);
+            $note = mb_substr(trim((string) ($_POST['note'][$date] ?? '')), 0, 60);
+            if ($dish === '') {
+                q('DELETE FROM family_dinners WHERE date = ?', [$date]);
+            } else {
+                q('INSERT INTO family_dinners (date, dish, note) VALUES (?, ?, ?) ON CONFLICT(date) DO UPDATE SET dish = excluded.dish, note = excluded.note', [$date, $dish, $note]);
+            }
+        }
+        flash('Dinners saved.');
+    }
+    if ($action === 'copy') {
+        $n = 0;
+        foreach ($week as $date) {
+            $prev = (new DateTimeImmutable($date, tz()))->modify('-7 days')->format('Y-m-d');
+            $n += q('INSERT OR IGNORE INTO family_dinners (date, dish, note) SELECT ?, dish, note FROM family_dinners WHERE date = ?', [$date, $prev])->rowCount();
+        }
+        flash($n ? "Copied $n " . ($n === 1 ? 'dinner' : 'dinners') . ' from the week before into empty days.' : 'Nothing to copy: the week before is empty, or every day here already has a dinner.');
+    }
+    redirect($back);
+}
+
+if ($path === '/dinners') {
+    $today = today_str();
+    $monday = week_start(valid_date((string) ($_GET['w'] ?? '')) ? (string) $_GET['w'] : $today);
+    $mon = new DateTimeImmutable($monday, tz());
+    $prev = $mon->modify('-7 days')->format('Y-m-d');
+    $next = $mon->modify('+7 days')->format('Y-m-d');
+    $rows = '';
+    foreach (dinners_week($monday) as $date => $d) {
+        $dt = new DateTimeImmutable($date, tz());
+        $isToday = $date === $today;
+        $rows .= '<div class="dn-row' . ($isToday ? ' today' : '') . ($date < $today ? ' past' : '') . '">'
+            . '<div class="dn-day"><b>' . $dt->format('l') . '</b><span class="muted small">' . $dt->format('j M') . ($isToday ? ' · Tonight' : '') . '</span></div>'
+            . '<input name="dish[' . $date . ']" id="dish-' . $date . '" value="' . h($d['dish'] ?? '') . '" list="dish-list" maxlength="60" placeholder="Dinner" aria-label="Dinner on ' . $dt->format('l j F') . '">'
+            . '<input name="note[' . $date . ']" id="note-' . $date . '" value="' . h($d['note'] ?? '') . '" maxlength="60" placeholder="Note (optional), e.g. Dad cooking" aria-label="Note for ' . $dt->format('l') . '">'
+            . '</div>';
+    }
+    $opts = '';
+    foreach (q('SELECT dish FROM family_dinners GROUP BY dish COLLATE NOCASE ORDER BY MAX(date) DESC LIMIT 200')->fetchAll(PDO::FETCH_COLUMN) as $dish) {
+        $opts .= '<option value="' . h($dish) . '">';
+    }
+    $thisWeek = week_start($today);
+    $body = '<div class="top"><div><h1>Family dinners</h1><p class="muted">Week of ' . $mon->format('j F Y') . '</p></div>'
+        . '<div class="daynav"><a class="btn" href="/dinners?w=' . $prev . '" aria-label="Previous week">‹</a>'
+        . ($monday !== $thisWeek ? '<a class="btn" href="/dinners">This week</a>' : '')
+        . '<a class="btn" href="/dinners?w=' . $next . '" aria-label="Next week">›</a></div></div>'
+        . '<form method="post" class="card dn">' . csrf_field() . '<input type="hidden" name="week" value="' . $monday . '"><input type="hidden" name="action" value="save">'
+        . $rows . '<datalist id="dish-list">' . $opts . '</datalist>'
+        . '<button class="btn solid add-submit" type="submit">Save week</button></form>'
+        . '<form method="post" class="row">' . csrf_field() . '<input type="hidden" name="week" value="' . $monday . '"><input type="hidden" name="action" value="copy">'
+        . '<button class="btn" type="submit">Copy the week before into empty days</button></form>'
+        . '<p class="muted small">The TRMNL shows the current week, Monday to Sunday, with tonight highlighted. Earlier weeks are kept; use ‹ to look back.</p>'
+        . '<form method="post" class="card grid-form" id="settings">' . csrf_field() . '<input type="hidden" name="week" value="' . $monday . '"><input type="hidden" name="action" value="settings">'
+        . '<h2 class="span">Display</h2>'
+        . '<label class="span2">Title on display<input name="title" id="dinners-title" value="' . h(setting('dinners_title', 'Family dinners')) . '"></label>'
+        . '<p class="span2 muted small" style="align-self:end">Polling URL for larapaper: <code>' . h(feed_url('/api/dinners')) . '</code></p>'
+        . '<div class="span"><button class="btn solid" type="submit">Save</button></div></form>'
+        . webhook_card('dinners_', '/dinners', 'Family dinners');
+    page('Family dinners', $body, 'Dinners');
+}
+
+// ---------- Settings (shared) ----------
+
+if ($path === '/settings' && $method === 'POST') {
+    $action = post('action');
+    if ($action === 'general') {
+        try {
+            new DateTimeZone(post('timezone'));
+            set_setting('timezone', post('timezone'));
+            flash('Settings saved.');
+        } catch (Exception) {
+            flash('That timezone isn\'t recognised. Use a name like Europe/London.', 'err');
+        }
     } elseif ($action === 'password') {
         $p = (string) ($_POST['password'] ?? '');
         if (!password_verify((string) ($_POST['current'] ?? ''), (string) setting('admin_password_hash'))) {
@@ -899,72 +1210,28 @@ if ($path === '/settings' && $method === 'POST') {
             set_setting('admin_password_hash', password_hash($p, PASSWORD_DEFAULT));
             flash('Password changed.');
         }
-    } elseif ($action === 'push') {
-        $url = post('webhook_url');
-        if ($url !== '' && !preg_match('#^https?://#', $url)) {
-            flash('The webhook URL must start with http:// or https://.', 'err');
-            redirect('/settings');
-        }
-        set_setting('webhook_url', $url);
-        if ($url === '') {
-            flash('Instant updates turned off. larapaper will poll every 15 minutes instead.');
-        } else {
-            $r = push_display(true);
-            flash($r['status'] === 'sent' ? 'Saved and sent to larapaper. The screen updates the next time the TRMNL wakes.' : 'Saved, but sending failed: ' . ($r['error'] ?? 'unknown error'), $r['status'] === 'sent' ? 'ok' : 'err');
-        }
-    } elseif ($action === 'suntzu') {
-        $on = array_values(array_intersect(array_keys(SUNTZU_SOURCES), (array) ($_POST['suntzu'] ?? [])));
-        if (!$on) {
-            flash('Keep at least one joke source switched on.', 'err');
-            redirect('/settings#suntzu');
-        }
-        set_setting('suntzu_sources', implode(',', $on));
-        flash('Sun Tzu sources saved. The next quote uses them (larapaper fetches one every 30 minutes).');
-        redirect('/settings#suntzu');
     } elseif ($action === 'token') {
         set_setting('api_token', bin2hex(random_bytes(16)));
-        flash('New display token created. Update the polling URL in larapaper.', 'warn');
+        flash('New display token created. Update the polling URLs of the Meal Plan, Shopping list and Family dinners plugins in larapaper.', 'warn');
     }
     redirect('/settings');
 }
 
 if ($path === '/settings') {
-    // larapaper polls the app directly on the Docker network, not through HTTPS.
-    $base = getenv('FEED_BASE_URL') ?: 'http://trmnl-meal-plan';
-    $feed = rtrim($base, '/') . '/api/today?token=' . setting('api_token');
-    $slotRows = '';
-    foreach (slots() as $s) {
-        $k = h($s['key']);
-        $slotRows .= '<div class="slot-row"><input name="slot_label[' . $k . ']" id="slot-label-' . $k . '" value="' . h($s['label']) . '" aria-label="Meal name">'
-            . '<input type="time" name="slot_time[' . $k . ']" id="slot-time-' . $k . '" value="' . h($s['time']) . '" aria-label="Time"></div>';
+    $plugins = '';
+    foreach ([['Meal Plan', '/meal-plan/settings#updates', '', '/api/today'], ['Shopping list', '/shopping#updates', 'shopping_', '/api/shopping'], ['Family dinners', '/dinners#updates', 'dinners_', '/api/dinners']] as [$name, $href, $prefix, $feed]) {
+        $plugins .= '<tr><td><a href="' . $href . '">' . h($name) . '</a></td><td class="small">' . push_status($prefix) . '</td><td class="mono small">' . h($feed) . '</td></tr>';
     }
+    $plugins .= '<tr><td><a href="/sun-tzu">Sun Tzu</a></td><td class="small muted">Polled every 30 minutes</td><td class="mono small">suntzu-api</td></tr>';
     $body = '<div class="top"><h1>Settings</h1></div>'
+        . '<section class="card"><h2>Plugins</h2><p class="muted small">Each plugin\'s own settings are in its menu.</p>'
+        . '<div class="scroll"><table class="t"><thead><tr><th>Plugin</th><th>Instant updates</th><th>Feed</th></tr></thead><tbody>' . $plugins . '</tbody></table></div></section>'
         . '<form method="post" class="card grid-form">' . csrf_field() . '<input type="hidden" name="action" value="general">'
-        . '<h2 class="span">Display</h2>'
-        . '<label>Title on display<input name="display_title" id="display-title" value="' . h(setting('display_title')) . '"></label>'
-        . '<label>Timezone<input name="timezone" id="timezone" value="' . h(setting('timezone')) . '" placeholder="Europe/London"></label>'
-        . '<label class="span2">Weather for <span class="muted">(leave empty to hide)</span><input name="weather_place" id="weather-place" value="' . h(setting('weather_place', '')) . '" placeholder="Gamlingay"></label>'
-        . '<p class="span2 muted small" style="align-self:end">' . (($w = weather()) ? 'Now: ' . h($w['text']) . '<br>' : '') . 'Forecast from Open-Meteo. Location ' . h(setting('weather_lat')) . ', ' . h(setting('weather_lon')) . '</p>'
-        . '<label class="check span"><input type="checkbox" name="show_portions" id="show-portions"' . (setting('show_portions') === '1' ? ' checked' : '') . '> Show portions on the display</label>'
-        . '<label class="span2">Daily calorie target <span class="muted">(admin only, optional)</span><input type="number" name="kcal_target" id="kcal-target" min="0" step="10" inputmode="numeric" value="' . (kcal_target() ?? '') . '" placeholder="e.g. 2200"></label>'
-        . '<p class="span2 muted small" style="align-self:end">Shown on Today and as a line on the History chart. Leave empty for none.</p>'
-        . '<div class="span"><h3>Meals and times</h3><p class="muted small">The display highlights a meal from its start time until the next meal starts.</p><div class="slot-grid">' . $slotRows . '</div></div>'
-        . '<div class="span"><button class="btn solid" type="submit">Save settings</button></div></form>'
-        . '<section class="card"><h2>larapaper connection</h2><p class="muted">Use this as the polling URL of the Meal Plan plugin in larapaper. It returns meal names and portions only, never calories.</p>'
-        . '<pre class="code">' . h($feed) . '</pre>'
-        . '<form method="post">' . csrf_field() . '<input type="hidden" name="action" value="token"><button class="btn" type="submit">Create a new token</button> <span class="muted small">The old URL stops working straight away.</span></form></section>'
-        . '<form method="post" class="card grid-form">' . csrf_field() . '<input type="hidden" name="action" value="push">'
-        . '<h2 class="span">Instant screen updates</h2>'
-        . '<p class="muted span">When this is set, changes to foods, plans and the schedule are sent to larapaper straight away, and again at each meal\'s start time so the Now highlight moves on time. The TRMNL shows them the next time it wakes.</p>'
-        . '<label class="span">larapaper webhook URL<input name="webhook_url" id="webhook-url" value="' . h(setting('webhook_url', '')) . '" placeholder="http://larapaper-app-1:8080/api/custom_plugins/…"></label>'
-        . '<p class="small span">' . (setting('webhook_url', '') === '' ? '<span class="muted">Off.</span>' : 'Last sent: <b>' . h(setting('push_last_ok', '') ?: 'never') . '</b>' . (setting('push_last_error', '') !== '' ? '<br><span style="color:var(--err)">Last problem: ' . h(setting('push_last_error')) . '</span>' : '')) . '</p>'
-        . '<div class="span"><button class="btn solid" type="submit">Save and send now</button></div></form>'
-        . '<form method="post" class="card grid-form" id="suntzu">' . csrf_field() . '<input type="hidden" name="action" value="suntzu">'
-        . '<h2 class="span">Sun Tzu quotes</h2>'
-        . '<p class="muted span">The Sun Tzu plugin picks a random joke from the sources switched on here and credits it to Sun Tzu. Every joke also passes a kitchen word filter (no food, eating, bodies or alcohol).</p>'
-        . implode('', array_map(fn($k, $s) => '<label class="check span"><input type="checkbox" name="suntzu[]" value="' . h($k) . '" id="suntzu-' . h($k) . '"'
-            . (in_array($k, suntzu_enabled(), true) ? ' checked' : '') . '> <span><b>' . h($s[0]) . '</b> <span class="muted small">' . h($s[2]) . '</span></span></label>', array_keys(SUNTZU_SOURCES), SUNTZU_SOURCES))
-        . '<div class="span"><button class="btn solid" type="submit">Save sources</button></div></form>'
+        . '<h2 class="span">General</h2>'
+        . '<label class="span2">Timezone<input name="timezone" id="timezone" value="' . h(setting('timezone')) . '" placeholder="Europe/London"></label>'
+        . '<div class="span"><button class="btn solid" type="submit">Save</button></div></form>'
+        . '<section class="card" id="token"><h2>Display token</h2><p class="muted">The Meal Plan, Shopping list and Family dinners feeds all need this token. Making a new one stops the old polling URLs working straight away.</p>'
+        . '<form method="post">' . csrf_field() . '<input type="hidden" name="action" value="token"><button class="btn" type="submit">Create a new token</button></form></section>'
         . '<form method="post" class="card grid-form">' . csrf_field() . '<input type="hidden" name="action" value="password">'
         . '<h2 class="span">Change admin password</h2>'
         . '<label class="span2">Current password<input type="password" name="current" id="pw-current" required autocomplete="current-password"></label>'

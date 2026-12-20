@@ -1,6 +1,6 @@
 {
-  "name": "Meal Plan Board",
-  "short_name": "Meals",
+  "name": "Russell TRMNL Management",
+  "short_name": "TRMNL",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

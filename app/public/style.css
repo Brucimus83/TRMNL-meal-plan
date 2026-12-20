@@ -146,12 +146,18 @@ details.newfood > summary { color: var(--accent); cursor: pointer; padding: 6px 
   .mtop .logout { padding: 0; margin: 0; }
   .mtop button.link { padding: 8px 0; }
 
-  /* Bottom tab bar */
-  .side { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; flex-direction: row; gap: 0; padding: 4px max(4px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
-    border-right: 0; border-top: 1px solid var(--line); }
-  .side .brand, .side-foot { display: none; }
-  .side a:not(.brand) { flex: 1; flex-direction: column; gap: 2px; padding: 6px 2px; font-size: .7rem; min-height: 54px; justify-content: center; border-radius: 10px; }
-  .side svg { width: 22px; height: 22px; }
+  /* Bottom tab bar: one tab per plugin, plus Settings */
+  .side { display: none; }
+  .tabs { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--surface); padding: 4px max(4px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
+    border-top: 1px solid var(--line); }
+  .tabs a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: .7rem; min-height: 54px; justify-content: center; border-radius: 10px; color: var(--muted); text-decoration: none; }
+  .tabs a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  /* The current plugin's pages, as a scrolling row of tabs */
+  .subnav { display: flex; gap: 6px; overflow-x: auto; margin: -4px calc(-1 * max(16px, env(safe-area-inset-left, 0px))) 0; padding: 0 max(16px, env(safe-area-inset-left, 0px)) 2px; scrollbar-width: none; }
+  .subnav::-webkit-scrollbar { display: none; }
+  .subnav a { flex: none; padding: 8px 14px; min-height: 40px; display: flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); text-decoration: none; font-size: .9rem; }
+  .subnav a.on { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
 
   .main { padding: 18px max(16px, env(safe-area-inset-right, 0px)) 28px max(16px, env(safe-area-inset-left, 0px)); gap: 14px; }
   h1 { font-size: 1.4rem; }
@@ -264,3 +270,55 @@ svg.chart.narrow { display: none; }
 /* Add-food error, shown inside the meal card it belongs to */
 .field-err { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--err-soft); color: var(--err); border: 1px solid var(--err); font-size: .9rem; font-weight: 500; }
 .add [aria-invalid="true"] { border-color: var(--err); box-shadow: 0 0 0 1px var(--err); }
+
+/* Plugin menus in the sidebar */
+@media (min-width: 761px) { .tabs, .subnav { display: none; } }
+.side-h { display: flex; align-items: center; gap: 10px; padding: 12px 10px 4px; font-size: .78rem; font-weight: 700; color: var(--fg); }
+.side-h svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.side a.sub { padding: 6px 10px 6px 38px; font-size: .92rem; }
+.side > a:not(.brand):not(.sub) { margin-top: 8px; font-weight: 600; color: var(--fg); }
+.side > a.on:not(.sub) { color: var(--accent); }
+.side .brand { line-height: 1.25; }
+
+/* Shopping list */
+.shop-add { gap: 10px; }
+.shop-add .add-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-b { font: inherit; font-size: .9rem; border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 999px; padding: 7px 13px; min-height: 40px; cursor: pointer; }
+.chip-b:hover { border-color: var(--accent); color: var(--accent); }
+.aisle h3 { margin: 6px 0 4px; font-size: .8rem; color: var(--muted); font-weight: 700; }
+ul.shop { list-style: none; margin: 0; padding: 0; }
+ul.shop li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+ul.shop li:last-child { border-bottom: 0; }
+ul.shop li .nm { overflow-wrap: anywhere; }
+ul.shop li.got .nm { text-decoration: line-through; color: var(--muted); }
+.tick { width: 30px; height: 30px; border: 2px solid var(--accent); border-radius: 7px; background: transparent; cursor: pointer; position: relative; margin: 7px 0; }
+.tick[aria-pressed="true"] { background: var(--accent); }
+.tick[aria-pressed="true"]::after { content: ""; position: absolute; left: 9px; top: 3px; width: 7px; height: 14px; border: solid var(--surface); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+ul.shop details.edit { justify-self: end; }
+ul.shop details.edit[open] { grid-column: 1 / -1; justify-self: stretch; display: flex; flex-direction: column; gap: 8px; padding: 6px 0 10px; }
+.btn.small { font-size: .8rem; padding: 4px 10px; }
+.shop-edit { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px; }
+.card > .sh { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* Family dinners */
+.dn { gap: 0; }
+.dn-row { display: grid; grid-template-columns: 140px minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.dn-day { display: flex; flex-direction: column; }
+.dn-row.today { background: var(--accent-soft); margin: 0 -12px; padding: 8px 12px; border-radius: 8px; border-bottom-color: transparent; }
+.dn-row.today .dn-day b { color: var(--accent); }
+.dn-row.past { opacity: .7; }
+.dn .add-submit { margin-top: 12px; }
+.daynav { display: flex; gap: 8px; }
+
+@media (max-width: 760px) {
+  .shop-edit { grid-template-columns: 1fr 1fr; }
+  .shop-edit input[name="name"] { grid-column: 1 / -1; }
+  .shop-edit .row { grid-column: 1 / -1; }
+  .dn-row { grid-template-columns: 1fr; gap: 6px; padding: 12px 0; }
+  .dn-day { flex-direction: row; gap: 8px; align-items: baseline; }
+  .dn-row.today { margin: 0 -10px; padding: 12px 10px; }
+  .tick { width: 34px; height: 34px; }
+  .tick[aria-pressed="true"]::after { left: 11px; top: 4px; }
+}
+@media (min-width: 761px) { .shop-add .add-submit, .dn .add-submit { align-self: flex-start; min-width: 160px; } }

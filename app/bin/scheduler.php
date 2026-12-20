@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Runs alongside Apache. Once a minute it checks whether what the display should
+// Runs alongside Apache. Once a minute it checks whether what any plugin should
 // show has changed (a meal start time passed, the date rolled over, or an edit
 // whose instant push failed) and, if so, pushes it to larapaper. Once an hour it
 // pushes regardless, in case larapaper lost its data.
@@ -16,12 +16,13 @@ fwrite(STDOUT, "meal-plan scheduler started\n");
 while (true) {
     try {
         $force = time() - $lastForced >= 3600;
-        $r = push_display($force);
+        foreach (push_all($force) as $prefix => $r) {
+            if ($r['status'] === 'sent' || $r['status'] === 'error') {
+                fwrite(STDOUT, date('c') . ' ' . PUSH_PLUGINS[$prefix] . ' push ' . $r['status'] . (isset($r['error']) ? ': ' . $r['error'] : '') . "\n");
+            }
+        }
         if ($force) {
             $lastForced = time();
-        }
-        if ($r['status'] === 'sent' || $r['status'] === 'error') {
-            fwrite(STDOUT, date('c') . ' push ' . $r['status'] . (isset($r['error']) ? ': ' . $r['error'] : '') . "\n");
         }
     } catch (Throwable $e) {
         fwrite(STDERR, date('c') . ' scheduler error: ' . $e->getMessage() . "\n");

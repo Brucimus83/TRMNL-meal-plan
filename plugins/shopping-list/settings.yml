@@ -1,0 +1,17 @@
+---
+strategy: polling
+no_screen_padding: 'no'
+dark_mode: 'no'
+static_data: ''
+polling_verb: get
+polling_url: http://trmnl-meal-plan/api/shopping?token={{ token }}
+polling_headers: ''
+polling_body: ''
+id: russell-shopping-list
+custom_fields:
+- keyname: token
+  field_type: string
+  name: Display token
+  description: Copy from Russell TRMNL Management, Settings.
+name: Shopping list
+refresh_interval: 15

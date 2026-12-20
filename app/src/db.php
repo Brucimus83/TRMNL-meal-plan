@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . "/days.php";
+require_once __DIR__ . "/lists.php";
 
 const DEFAULT_SLOTS = [
     ['breakfast', 'Breakfast', '08:00'],
@@ -72,6 +73,7 @@ function migrate(PDO $pdo): void
         );
     SQL);
     migrate_days($pdo);
+    migrate_lists($pdo);
 
     if ((int) $pdo->query('SELECT COUNT(*) FROM slots')->fetchColumn() === 0) {
         $ins = $pdo->prepare('INSERT INTO slots (key, label, time, sort) VALUES (?, ?, ?, ?)');
