@@ -261,3 +261,6 @@ svg.chart.narrow { display: none; }
 /* Add-food form: the submit button sits last, under any new-food fields */
 .add .add-submit { align-self: stretch; margin-top: 4px; }
 @media (min-width: 761px) { .add .add-submit { align-self: flex-start; min-width: 120px; } }
+/* Add-food error, shown inside the meal card it belongs to */
+.field-err { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--err-soft); color: var(--err); border: 1px solid var(--err); font-size: .9rem; font-weight: 500; }
+.add [aria-invalid="true"] { border-color: var(--err); box-shadow: 0 0 0 1px var(--err); }

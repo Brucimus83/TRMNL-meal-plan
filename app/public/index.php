@@ -160,13 +160,56 @@ function food_from_form(): int
     return $foodId;
 }
 
-function new_food_fields(string $sk): string
+const ADD_FIELDS = ['food_id', 'quantity', 'portion', 'as', 'new_name', 'new_portion', 'new_calories'];
+
+/** Remember an add-food error for one meal's form, with what was typed, so the card can show it. */
+function add_error(string $form, string $slot): void
 {
-    return '<details class="newfood"><summary>Not in the list? Create a new food</summary><div class="newfood-fields">'
-        . '<label>Name<input name="new_name" id="new-name-' . $sk . '"></label>'
-        . '<label>Default portion<input name="new_portion" id="new-portion-' . $sk . '" placeholder="e.g. 1 bowl"></label>'
-        . '<label>Calories<input type="number" name="new_calories" id="new-kcal-' . $sk . '" min="0" inputmode="numeric"></label>'
-        . '<p class="muted small">Leave the list above on “Choose a food…” and press Add below.</p></div></details>';
+    $msg = (post('new_portion') !== '' || post('new_calories') !== '')
+        ? 'Give the new food a name, or choose a food from the list.'
+        : 'Choose a food from the list, or fill in a new food.';
+    $old = [];
+    foreach (ADD_FIELDS as $k) {
+        $old[$k] = post($k);
+    }
+    $_SESSION['add_err'] = ['form' => $form, 'slot' => $slot, 'msg' => $msg, 'old' => $old];
+}
+
+/** The add-food form for one meal card. $form identifies the page (e.g. "plan:3" or "day:2026-12-20"). */
+function add_food_form(string $action, string $form, string $sk, string $foodOpts, bool $withAs, string $detailsAttr = ''): string
+{
+    $e = $_SESSION['add_err'] ?? null;
+    if ($e && ($e['form'] !== $form || $e['slot'] !== $sk)) {
+        $e = null;
+    }
+    $old = $e['old'] ?? [];
+    $v = fn(string $k, string $d = '') => h($old[$k] ?? $d);
+    $opts = $foodOpts;
+    if (!empty($old['food_id'])) {
+        $opts = str_replace('<option value="' . (int) $old['food_id'] . '">', '<option value="' . (int) $old['food_id'] . '" selected>', $opts);
+    }
+    $newOpen = ($old['new_name'] ?? '') . ($old['new_portion'] ?? '') . ($old['new_calories'] ?? '') !== '';
+    $inv = $e ? ' aria-invalid="true" aria-describedby="add-err-' . $sk . '"' : '';
+    $as = '';
+    if ($withAs) {
+        $extra = ($old['as'] ?? '') === 'extra' ? ' selected' : '';
+        $as = '<select name="as" id="add-as-' . $sk . '" aria-label="Add as"><option value="planned">Add to the plan</option><option value="extra"' . $extra . '>Extra, already eaten</option></select>';
+    }
+    return '<details class="adder"' . ($e ? ' open' : $detailsAttr) . '><summary class="btn">+ Add food</summary>'
+        . '<form method="post" action="' . $action . '" class="add">' . csrf_field()
+        . ($e ? '<p class="field-err" role="alert" id="add-err-' . $sk . '">' . h($e['msg']) . '</p>' : '')
+        . '<input type="hidden" name="slot_key" value="' . $sk . '">'
+        . '<select name="food_id" id="add-food-' . $sk . '" aria-label="Food"' . $inv . '>' . $opts . '</select>'
+        . '<div class="add-row"><input type="number" name="quantity" id="add-qty-' . $sk . '" value="' . $v('quantity', '1') . '" step="0.25" min="0.25" aria-label="Quantity" title="Quantity (multiplies calories)">'
+        . '<input name="portion" id="add-portion-' . $sk . '" value="' . $v('portion') . '" placeholder="Portion (optional)" aria-label="Portion override"></div>'
+        . $as
+        . '<details class="newfood"' . ($newOpen ? ' open' : '') . '><summary>Not in the list? Create a new food</summary><div class="newfood-fields">'
+        . '<label>Name<input name="new_name" id="new-name-' . $sk . '" value="' . $v('new_name') . '"' . ($e && $newOpen ? ' aria-invalid="true" aria-describedby="add-err-' . $sk . '"' : '') . '></label>'
+        . '<label>Default portion<input name="new_portion" id="new-portion-' . $sk . '" value="' . $v('new_portion') . '" placeholder="e.g. 1 bowl"></label>'
+        . '<label>Calories<input type="number" name="new_calories" id="new-kcal-' . $sk . '" value="' . $v('new_calories') . '" min="0" inputmode="numeric"></label>'
+        . '<p class="muted small">Leave the list above on “Choose a food…” and press Add below.</p></div></details>'
+        . '<button class="btn solid add-submit" type="submit">Add</button>'
+        . '</form></details>';
 }
 
 function long_date(string $date): string
@@ -252,17 +295,10 @@ function day_page(string $date): never
         $jump .= '<a href="#slot-' . $sk . '">' . h($s['label']) . ' <span>' . count($list) . '</span></a>';
         $cards .= '<section class="slot" id="slot-' . $sk . '"><div class="sh"><b>' . h($s['label']) . ' · ' . h($s['time']) . '</b><span class="pill" title="Eaten / planned kcal">' . number_format($eaten) . ' / ' . number_format($planned) . '</span></div>'
             . '<ul class="items">' . $rows . '</ul>'
-            . '<details class="adder"><summary class="btn">+ Add food</summary>'
-            . '<form method="post" action="' . $base . '/items" class="add">' . csrf_field()
-            . '<input type="hidden" name="slot_key" value="' . $sk . '">'
-            . '<select name="food_id" id="add-food-' . $sk . '" aria-label="Food">' . $foodOpts . '</select>'
-            . '<div class="add-row"><input type="number" name="quantity" id="add-qty-' . $sk . '" value="1" step="0.25" min="0.25" aria-label="Quantity" title="Quantity (multiplies calories)">'
-            . '<input name="portion" id="add-portion-' . $sk . '" placeholder="Portion (optional)" aria-label="Portion override"></div>'
-            . '<select name="as" id="add-as-' . $sk . '" aria-label="Add as"><option value="planned">Add to the plan</option><option value="extra">Extra, already eaten</option></select>'
-            . new_food_fields($sk)
-            . '<button class="btn solid add-submit" type="submit">Add</button>'
-            . '</form></details></section>';
+            . add_food_form($base . '/items', 'day:' . $date, $sk, $foodOpts, true)
+            . '</section>';
     }
+    unset($_SESSION['add_err']);
 
     $src = $day['plan_name'] !== '' ? '<b>' . h($day['plan_name']) . '</b>' : '<b>no template</b>';
     $state = $day['follows_schedule']
@@ -337,7 +373,7 @@ if (preg_match('#^/day/(\d{4}-\d{2}-\d{2})(?:/(.+))?$#', $path, $m)) {
             $foodId = food_from_form();
             $f = $foodId ? q('SELECT * FROM foods WHERE id = ?', [$foodId])->fetch() : null;
             if (!$f) {
-                flash('Choose a food from the list, or fill in a new food.', 'err');
+                add_error('day:' . $date, $slot);
                 redirect($back . '#slot-' . $slot);
             }
             $qty = (float) str_replace(',', '.', post('quantity', '1'));
@@ -639,8 +675,11 @@ if (preg_match('#^/plans/(\d+)/items$#', $path, $m) && $method === 'POST') {
         $foodId = (int) db()->lastInsertId();
         flash('Added “' . post('new_name') . '” to the food library and this plan.');
     }
-    if (!in_array($slot, $validSlots, true) || !$foodId) {
-        flash('Choose a food from the list, or fill in a new food.', 'err');
+    if (!in_array($slot, $validSlots, true)) {
+        redirect('/plans/' . $p['id']);
+    }
+    if (!$foodId) {
+        add_error('plan:' . (int) $p['id'], $slot);
         redirect('/plans/' . $p['id'] . '#slot-' . $slot);
     }
     $qty = (float) str_replace(',', '.', post('quantity', '1'));
@@ -719,16 +758,10 @@ if (preg_match('#^/plans/(\d+)$#', $path, $m)) {
         $jump .= '<a href="#slot-' . $sk . '">' . h($s['label']) . ' <span>' . count($list) . '</span></a>';
         $cards .= '<section class="slot" id="slot-' . $sk . '"><div class="sh"><b>' . h($s['label']) . ' · ' . h($s['time']) . '</b><span class="pill">' . number_format($sub) . '</span></div>'
             . '<ul class="items">' . $rows . '</ul>'
-            . '<details class="adder"' . ($list ? '' : ' data-desktop-open') . '><summary class="btn">+ Add food</summary>'
-            . '<form method="post" action="/plans/' . (int) $p['id'] . '/items" class="add">' . csrf_field()
-            . '<input type="hidden" name="slot_key" value="' . $sk . '">'
-            . '<select name="food_id" id="add-food-' . $sk . '" aria-label="Food">' . $foodOpts . '</select>'
-            . '<div class="add-row"><input type="number" name="quantity" id="add-qty-' . $sk . '" value="1" step="0.25" min="0.25" aria-label="Quantity" title="Quantity (multiplies calories)">'
-            . '<input name="portion" id="add-portion-' . $sk . '" placeholder="Portion (optional)" aria-label="Portion override"></div>'
-            . new_food_fields($sk)
-            . '<button class="btn solid add-submit" type="submit">Add</button>'
-            . '</form></details></section>';
+            . add_food_form('/plans/' . (int) $p['id'] . '/items', 'plan:' . (int) $p['id'], $sk, $foodOpts, false, $list ? '' : ' data-desktop-open')
+            . '</section>';
     }
+    unset($_SESSION['add_err']);
     $noFoods = $foods ? '' : '<div class="flash flash-warn">Your food library is empty. <a href="/foods">Add foods</a> first, then come back to build this plan.</div>';
     $body = '<div class="top"><div><h1>' . h($p['name']) . '</h1></div><div class="actions">'
         . '<a class="btn" href="/plans/' . (int) $p['id'] . '/preview">Preview display</a>'

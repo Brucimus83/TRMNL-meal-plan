@@ -102,7 +102,7 @@ function page(string $title, string $body, string $active = ''): never
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
     <link rel="apple-touch-icon" href="/icon-180.png">
     <title>$t · Meal Plan Board</title>
-    <link rel="stylesheet" href="/style.css?v=6">
+    <link rel="stylesheet" href="/style.css?v=7">
     </head>
     <body>
     <header class="mtop"><a class="brand" href="/">Meal Plan Board</a>$logout</header>
