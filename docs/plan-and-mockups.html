@@ -164,7 +164,7 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
     <p class="lede">A small web app where a parent builds daily meal plans from a food library and logs what was eaten each day, and a larapaper plugin that shows today's six meals and the local weather on the TRMNL e-ink display. Calories are stored and totalled for the admin only and never reach the display.</p>
     <div class="meta">
       <span class="tag">Updated <b>19 Dec 2026</b></span>
-      <span class="tag">Matches commit <b>b83df1d</b></span>
+      <span class="tag">Matches commit <b>d447ea7</b></span>
       <span class="tag">Repo <b>Brucimus83/TRMNL-meal-plan</b></span>
     </div>
   </header>
@@ -298,7 +298,7 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
           </div>
           <div class="ph-tabs"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Today</span><span><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</span><span class="on"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/></svg>Templates</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/></svg>Foods</span><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>Schedule</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
         </div>
-        <figcaption>Template editor. The Add button sits under the form, including the new-food fields. Changes reach today and future days that haven't been changed or logged yet.</figcaption>
+        <figcaption>Template editor. The Add button sits under the form, including the new-food fields. If something is missing, the message appears in this card, above the fields. Changes reach today and future days that haven't been changed or logged yet.</figcaption>
       </figure>
 
       <figure>
@@ -413,6 +413,7 @@ nas-local-names ──mDNS──▶ meals.local, trmnl.local → 192.168.1.139  
       <div><b>Day tracking and History</b><span class="c">25831b1</span><p>Each day keeps its own meals, copied from a template. Log foods as eaten, half or skipped, add extras, and see planned vs eaten calories against an optional target.</p></div>
       <div><b>Eaten ticks on the display</b><span class="c">6d770c0</span><p>Each food on the TRMNL gets a checkbox, ticked or half-filled as it is logged. Finished meals show Done. Skipped foods stay unticked.</p></div>
       <div><b>Add button at the bottom</b><span class="c">b83df1d</span><p>On templates and days, Add now sits under the add-food form, after the &ldquo;Create a new food&rdquo; fields.</p></div>
+      <div><b>Errors in the right card</b><span class="c">d447ea7</span><p>If a food can&rsquo;t be added, the message appears inside that meal&rsquo;s card, above its fields, and what was typed is kept.</p></div>
     </div>
   </section>
 
