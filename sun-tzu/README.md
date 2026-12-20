@@ -9,7 +9,7 @@ The original server is gone, so `app/server.py` is a small self-hosted replaceme
 
 ## Where the quotes come from
 
-On each request, the service picks one of these free, keyless APIs at random:
+On each request, the service picks one of these free, keyless APIs at random, from those switched on in the meals site (**Settings › Sun Tzu quotes**):
 
 | Source | Example |
 | --- | --- |
@@ -17,9 +17,12 @@ On each request, the service picks one of these free, keyless APIs at random:
 | [Corporate BS Generator](https://corporatebs-generator.sameerkumar.website) | "Holisticly communicate robust core competencies." |
 | [icanhazdadjoke](https://icanhazdadjoke.com/api) | "Why can't a bicycle stand on its own? It's two-tired." |
 | [JokeAPI](https://v2.jokeapi.dev) (Pun and Misc, safe mode) | "To whoever stole my copy of Microsoft Office, I will find you. You have my Word!" |
+| [Tom's Shit Jokes](https://www.tomsshitjokes.com/wp-json/tsj/v1/random) (text only; rude, food, drink, health and people-group categories skipped, see `TSJ_SKIP`) | "My mate has started a business renting out revolving doors. He says the customers keep coming back." |
+
+**Source switches.** The service reads `SOURCES_URL` (default `http://trmnl-meal-plan/api/suntzu-sources`, set in the Dockerfile) at most once a minute. If the meals app can't be reached it keeps the last list it got, or uses every source.
 
 **Kitchen filter.** The display hangs in the family kitchen, so any line that mentions food, eating, weight, bodies,
-alcohol or similar topics is rejected, and another is fetched (`BLOCKED` in `server.py`). If every API is down,
+alcohol, toilet humour or similar topics is rejected, and another is fetched (`BLOCKED` in `server.py`). If every API is down,
 the service uses a short built-in list. Some APIs were left out on purpose because they return crude or grim lines:
 kanye.rest, Ron Swanson quotes and uselessfacts.
 
@@ -29,7 +32,7 @@ kanye.rest, Ron Swanson quotes and uselessfacts.
 | --- | --- |
 | `GET /v1/getquote` | `{"quote", "author": "Sun Tzu", "source": "The Art of War", "origin", "timestamp"}`, quote ≤ 250 characters |
 | `GET /v1/gettweet` | Same, quote ≤ 140 characters |
-| `?source=advice\|buzzwords\|dadjoke\|pun` | Optional: only use one source |
+| `?source=advice\|buzzwords\|dadjoke\|pun\|toms` | Optional: only use one source |
 | `GET /healthcheck` | `OK` |
 | `GET /portrait.png` | The 1-bit portrait (368×400) |
 

@@ -33,6 +33,7 @@ egg eggs cheese* milk butter sugar* sweet sweets candy chocolate* pie pies pastr
 fruit* apple apples banana* orange oranges lemon* grape* berr* veg vegetable* potato* tomato* carrot* lettuce salad*
 meat steak bacon ham sausage* chicken turkey fish beef pork noodle* pasta spaghetti rice cereal corn bean beans nut nuts peanut*
 juice soda beer beers wine drunk vodka whisk* alcohol* booze bartender* pub pubs
+fart* poo poos poop* toilet* loo loos wee pee* bum bums arse* butt butts crap* shit* piss* diarrh* constipat* turd*
 sex* sexy porn* naked nude kill* murder* suicid* die died dead death drug* gun guns
 """
 _parts = []
@@ -82,11 +83,27 @@ def pun():
     return d["joke"], "JokeAPI"
 
 
-SOURCES = {"advice": advice, "buzzwords": buzzwords, "dadjoke": dad_joke, "pun": pun}
+# Tom's Shit Jokes categories never used on the kitchen screen: crude, food and
+# drink, bodies and health, and jokes about groups of people.
+TSJ_SKIP = {
+    "rude", "shit", "food", "drink", "beer", "wine", "bar", "medical", "hair",
+    "fashion", "dating", "battle-of-the-sexes", "girls", "guys", "god", "irish",
+    "long-jokes",
+}
+
+
+def toms_joke():
+    d = _get("https://www.tomsshitjokes.com/wp-json/tsj/v1/random")
+    if d.get("type") != "text" or d.get("category_slug") in TSJ_SKIP:
+        raise ValueError("category or type not suitable")
+    return d["full"].replace("\ufeff", ""), "Tom's Shit Jokes"
+
+
+SOURCES = {"advice": advice, "buzzwords": buzzwords, "dadjoke": dad_joke, "pun": pun, "toms": toms_joke}
 
 
 def clean(text):
-    text = re.sub(r"\s+", " ", text.replace("’", "'")).strip()
+    text = re.sub(r"\s+", " ", text.replace("’", "'").replace("‘", "'")).strip()
     return text
 
 
@@ -94,9 +111,27 @@ def acceptable(text, max_len):
     return 15 <= len(text) <= max_len and not BLOCK_RE.search(text)
 
 
+# Sources switched on in the meals app's Settings. Cached for a minute; if the
+# meals app can't be reached, the last list it gave (or all sources) is used.
+SOURCES_URL = os.environ.get("SOURCES_URL", "")
+_enabled = {"at": 0.0, "names": list(SOURCES)}
+
+
+def enabled_sources():
+    if SOURCES_URL and time.time() - _enabled["at"] > 60:
+        _enabled["at"] = time.time()
+        try:
+            names = [n for n in _get(SOURCES_URL).get("sources", []) if n in SOURCES]
+            if names:
+                _enabled["names"] = names
+        except Exception as e:
+            print(f"sources: {e}", flush=True)
+    return _enabled["names"]
+
+
 def get_quote(max_len=250, only=None):
-    names = [only] if only in SOURCES else list(SOURCES)
-    for _ in range(6):
+    names = [only] if only in SOURCES else enabled_sources()
+    for _ in range(8):
         name = random.choice(names)
         try:
             text, origin = SOURCES[name]()

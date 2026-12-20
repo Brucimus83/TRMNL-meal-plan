@@ -6,6 +6,7 @@ require __DIR__ . '/../src/http.php';
 require __DIR__ . '/../src/display.php';
 require __DIR__ . '/../src/preview.php';
 require __DIR__ . '/../src/push.php';
+require __DIR__ . '/../src/suntzu.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $path = rtrim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/') ?: '/';
@@ -26,6 +27,11 @@ if ($path === '/api/today' || $path === '/api/display') {
         json_out(['error' => 'Invalid or missing token'], 401);
     }
     json_out(display_payload());
+}
+
+// Read by the suntzu-api container. Only says which joke sources are switched on.
+if ($path === '/api/suntzu-sources') {
+    json_out(['sources' => suntzu_enabled()]);
 }
 
 // ---------- Session ----------
@@ -906,6 +912,15 @@ if ($path === '/settings' && $method === 'POST') {
             $r = push_display(true);
             flash($r['status'] === 'sent' ? 'Saved and sent to larapaper. The screen updates the next time the TRMNL wakes.' : 'Saved, but sending failed: ' . ($r['error'] ?? 'unknown error'), $r['status'] === 'sent' ? 'ok' : 'err');
         }
+    } elseif ($action === 'suntzu') {
+        $on = array_values(array_intersect(array_keys(SUNTZU_SOURCES), (array) ($_POST['suntzu'] ?? [])));
+        if (!$on) {
+            flash('Keep at least one joke source switched on.', 'err');
+            redirect('/settings#suntzu');
+        }
+        set_setting('suntzu_sources', implode(',', $on));
+        flash('Sun Tzu sources saved. The next quote uses them (larapaper fetches one every 30 minutes).');
+        redirect('/settings#suntzu');
     } elseif ($action === 'token') {
         set_setting('api_token', bin2hex(random_bytes(16)));
         flash('New display token created. Update the polling URL in larapaper.', 'warn');
@@ -944,6 +959,12 @@ if ($path === '/settings') {
         . '<label class="span">larapaper webhook URL<input name="webhook_url" id="webhook-url" value="' . h(setting('webhook_url', '')) . '" placeholder="http://larapaper-app-1:8080/api/custom_plugins/…"></label>'
         . '<p class="small span">' . (setting('webhook_url', '') === '' ? '<span class="muted">Off.</span>' : 'Last sent: <b>' . h(setting('push_last_ok', '') ?: 'never') . '</b>' . (setting('push_last_error', '') !== '' ? '<br><span style="color:var(--err)">Last problem: ' . h(setting('push_last_error')) . '</span>' : '')) . '</p>'
         . '<div class="span"><button class="btn solid" type="submit">Save and send now</button></div></form>'
+        . '<form method="post" class="card grid-form" id="suntzu">' . csrf_field() . '<input type="hidden" name="action" value="suntzu">'
+        . '<h2 class="span">Sun Tzu quotes</h2>'
+        . '<p class="muted span">The Sun Tzu plugin picks a random joke from the sources switched on here and credits it to Sun Tzu. Every joke also passes a kitchen word filter (no food, eating, bodies or alcohol).</p>'
+        . implode('', array_map(fn($k, $s) => '<label class="check span"><input type="checkbox" name="suntzu[]" value="' . h($k) . '" id="suntzu-' . h($k) . '"'
+            . (in_array($k, suntzu_enabled(), true) ? ' checked' : '') . '> <span><b>' . h($s[0]) . '</b> <span class="muted small">' . h($s[2]) . '</span></span></label>', array_keys(SUNTZU_SOURCES), SUNTZU_SOURCES))
+        . '<div class="span"><button class="btn solid" type="submit">Save sources</button></div></form>'
         . '<form method="post" class="card grid-form">' . csrf_field() . '<input type="hidden" name="action" value="password">'
         . '<h2 class="span">Change admin password</h2>'
         . '<label class="span2">Current password<input type="password" name="current" id="pw-current" required autocomplete="current-password"></label>'
