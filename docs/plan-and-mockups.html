@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meal Plan Board</title>
-<meta name="claude:search" content="A living plan and set of mockups for a self-hosted meal plan app and its TRMNL e-ink display plugin. It shows rendered e-ink screens with checkbox meal cards, phone admin screens for logging meals and viewing calorie history, the feature list, architecture and change log. Similar to a product spec or design document.">
+<title>Russell TRMNL Management</title>
+<meta name="claude:search" content="A living plan and set of mockups for a self-hosted admin site and four TRMNL e-ink plugins: a meal plan, a shopping list, a weekly family dinners board and a joke plugin. It shows rendered e-ink screens, phone admin screens with a tab per plugin, the feature list, APIs, architecture and change log. Similar to a product spec or design document.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -144,8 +144,15 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
 .log b { font-family: var(--font-display); font-weight: 500; }
 .log .c { font-family: var(--font-mono); font-size: .78rem; color: var(--muted); margin-left: 6px; }
 .log p { color: var(--muted); font-size: .92rem; }
-.ph-tabs { grid-template-columns: repeat(6, 1fr) !important; }
-.ph-tabs span { font-size: .54rem !important; }
+.ph-sub { display: flex; gap: 4px; overflow: hidden; padding: 7px 10px; background: var(--bg); }
+.ph-sub span { white-space: nowrap; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 3px 9px; font-size: .68rem; }
+.ph-sub span.on { background: var(--accent); color: var(--surface); border-color: var(--accent); font-weight: 600; }
+.ptick { display: inline-block; width: 15px; height: 15px; border: 2px solid var(--accent); border-radius: 4px; vertical-align: -3px; margin-right: 6px; }
+.ptick.on { background: var(--accent); }
+.got { color: var(--muted); text-decoration: line-through; }
+.aisle-k { font-size: .66rem; font-weight: 700; color: var(--muted); margin-top: 2px; }
+.dnr { display: grid; grid-template-columns: 62px 1fr; gap: 6px; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.dnr.on { background: var(--accent-soft); border-radius: 6px; padding: 3px 5px; border-bottom-color: transparent; }
 .tile { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; display: flex; flex-direction: column; }
 .tile b { font-size: .86rem; font-variant-numeric: tabular-nums; }
 .meter { height: 7px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
@@ -160,12 +167,12 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
 
 <div class="wrap">
   <header style="display:flex;flex-direction:column;gap:14px">
-    <span class="eyebrow">TRMNL plugin · larapaper · living document</span>
-    <h1>Meal Plan Board</h1>
-    <p class="lede">A small web app where a parent builds daily meal plans from a food library and logs what was eaten each day, and a larapaper plugin that shows today's six meals and the local weather on the TRMNL e-ink display. Calories are stored and totalled for the admin only and never reach the display.</p>
+    <span class="eyebrow">TRMNL plugins · larapaper · living document</span>
+    <h1>Russell TRMNL Management</h1>
+    <p class="lede">One admin site for four TRMNL plugins on the kitchen e-ink display: the <b>Meal Plan</b> (daily meal plans built from a food library, with what was eaten logged each day), a <b>Shopping list</b>, <b>Family dinners</b> for the week, and <b>Sun Tzu</b> (silly jokes credited to the general). Calories are stored and totalled for the admin only and never reach the display.</p>
     <div class="meta">
-      <span class="tag">Updated <b>19 Dec 2026</b></span>
-      <span class="tag">Matches commit <b>3b377bc</b></span>
+      <span class="tag">Updated <b>20 Dec 2026</b></span>
+      <span class="tag">Matches commit <b>b0c0dc9</b></span>
       <span class="tag">Repo <b>Brucimus83/TRMNL-meal-plan</b></span>
     </div>
   </header>
@@ -215,13 +222,27 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
   </section>
 
   <section>
+    <span class="eyebrow">E-ink · two more plugins</span>
+    <h2>Shopping list and Family dinners</h2>
+    <p>Both are run from the same admin and update the screen the moment something changes. Rendered by larapaper from the real templates, with example data.</p>
+    <figure>
+      <img src="data:image/png;base64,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" alt="TRMNL shopping list: items to buy in three columns, grouped under aisle headings such as Fruit and veg, Dairy and eggs and Household, each with an empty checkbox; 10 to buy in the title bar" style="display:block;width:100%;max-width:800px;border:1px solid var(--line);border-radius:6px;background:#fff">
+      <figcaption>Shopping list: only items still to buy, grouped by aisle in shop order. A long list ends with &ldquo;+ N more&rdquo;. Half and quadrant layouts show fewer rows.</figcaption>
+    </figure>
+    <figure>
+      <img src="data:image/png;base64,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" alt="TRMNL family dinners: seven rows from Monday to Sunday with the dish for each day; Thursday reads Not planned yet and tonight&rsquo;s row is black with white text" style="display:block;width:100%;max-width:800px;border:1px solid var(--line);border-radius:6px;background:#fff">
+      <figcaption>Family dinners: this week, Monday to Sunday, with tonight in black. The half-horizontal layout shows seven columns; the quadrant shows tonight and tomorrow.</figcaption>
+    </figure>
+  </section>
+
+  <section>
     <span class="eyebrow">Admin · phone</span>
     <h2>On a phone</h2>
-    <p>On small screens the admin has a bottom tab bar. Text boxes use 16px text so iOS doesn't zoom, and buttons are at least 44px tall. Lists become cards, and the add forms stay folded until you need them. Add it to the home screen and it opens full screen as <b>Meals</b>. Every calorie figure here is admin-only.</p>
+    <p>The admin is called <b>Russell TRMNL Management</b>, and each plugin has its own menu. On a computer the sidebar groups the Meal Plan pages under one heading, followed by Shopping list, Family dinners, Sun Tzu and Settings. On a phone the bottom bar has one tab per plugin plus Settings, and the current plugin&rsquo;s pages appear as tabs along the top. Text boxes use 16px text so iOS doesn&rsquo;t zoom, and buttons are at least 44px tall. Add it to the home screen and it opens full screen as <b>TRMNL</b>. Every calorie figure here is admin-only.</p>
     <div class="phones">
       <figure>
         <div class="phone">
-          <div class="ph-top"><b>Meal Plan Board</b><span>Log out</span></div>
+          <div class="ph-top"><b>Russell TRMNL Management</b><span>Log out</span></div><div class="ph-sub"><span class="on">Today</span><span>History</span><span>Templates</span><span>Foods</span><span>Schedule</span><span>Settings</span></div>
           <div class="ph-body">
             <h4>Today</h4>
             <div style="display:grid;grid-template-columns:34px 1fr 34px;gap:5px"><span class="pbtn">‹</span><span class="pin">19/12/2026</span><span class="pbtn">›</span></div>
@@ -246,14 +267,14 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
               <div class="seg"><span>✓ Eaten</span><span class="on">½ Half</span><span>✕ Skipped</span></div>
             </div>
           </div>
-          <div class="ph-tabs"><span class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Today</span><span><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</span><span><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/></svg>Templates</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/></svg>Foods</span><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>Schedule</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
+          <div class="ph-tabs"><span class="on"><svg viewBox="0 0 24 24"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1.5-4 4-4 8h4"/></svg>Meal Plan</span><span><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>Shopping</span><span><svg viewBox="0 0 24 24"><path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2zM2 11h20M9 4c0 1.5 1 1.5 1 3M14 4c0 1.5 1 1.5 1 3"/></svg>Dinners</span><span><svg viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6zM6 4a2 2 0 0 0-2 2v1h2M10 9h5M10 13h5"/></svg>Sun Tzu</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
         </div>
         <figcaption>Today is the day's own record. Mark each food Eaten, Half or Skipped (tap again to clear), add extras, and see the running total against the target.</figcaption>
       </figure>
 
       <figure>
         <div class="phone">
-          <div class="ph-top"><b>Meal Plan Board</b><span>Log out</span></div>
+          <div class="ph-top"><b>Russell TRMNL Management</b><span>Log out</span></div><div class="ph-sub"><span>Today</span><span class="on">History</span><span>Templates</span><span>Foods</span><span>Schedule</span><span>Settings</span></div>
           <div class="ph-body">
             <h4>History</h4>
             <div class="chips"><span>7 days</span><span class="on">14 days</span><span>30 days</span><span>90 days</span></div>
@@ -267,14 +288,14 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
             <div class="pcard"><b style="color:var(--accent)">Sat 19 Dec</b><span class="k"><span class="small-k">Template</span> Weekend plan A (changed)</span><span class="k"><span class="small-k">Planned</span> 2,250 · <span class="small-k">Eaten</span> 1,240 · <span class="small-k">Of target</span> 56%</span></div>
             <div class="pcard" style="opacity:.75"><b style="color:var(--accent)">Thu 10 Dec</b><span class="k">Not tracked</span></div>
           </div>
-          <div class="ph-tabs"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Today</span><span class="on"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</span><span><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/></svg>Templates</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/></svg>Foods</span><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>Schedule</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
+          <div class="ph-tabs"><span class="on"><svg viewBox="0 0 24 24"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1.5-4 4-4 8h4"/></svg>Meal Plan</span><span><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>Shopping</span><span><svg viewBox="0 0 24 24"><path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2zM2 11h20M9 4c0 1.5 1 1.5 1 3M14 4c0 1.5 1 1.5 1 3"/></svg>Dinners</span><span><svg viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6zM6 4a2 2 0 0 0-2 2v1h2M10 9h5M10 13h5"/></svg>Sun Tzu</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
         </div>
         <figcaption>History: eaten bars, planned ticks and the optional target line for 7 to 90 days, then a card per day. Tap a day to open it.</figcaption>
       </figure>
 
       <figure>
         <div class="phone">
-          <div class="ph-top"><b>Meal Plan Board</b><span>Log out</span></div>
+          <div class="ph-top"><b>Russell TRMNL Management</b><span>Log out</span></div><div class="ph-sub"><span>Today</span><span>History</span><span class="on">Templates</span><span>Foods</span><span>Schedule</span><span>Settings</span></div>
           <div class="ph-body">
             <h4>Weekend plan A</h4>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><span class="pbtn">Preview display</span><span class="pbtn">Duplicate</span></div>
@@ -297,14 +318,14 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
               <span class="pbtn solid">Add</span>
             </div>
           </div>
-          <div class="ph-tabs"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Today</span><span><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</span><span class="on"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/></svg>Templates</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/></svg>Foods</span><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>Schedule</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
+          <div class="ph-tabs"><span class="on"><svg viewBox="0 0 24 24"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1.5-4 4-4 8h4"/></svg>Meal Plan</span><span><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>Shopping</span><span><svg viewBox="0 0 24 24"><path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2zM2 11h20M9 4c0 1.5 1 1.5 1 3M14 4c0 1.5 1 1.5 1 3"/></svg>Dinners</span><span><svg viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6zM6 4a2 2 0 0 0-2 2v1h2M10 9h5M10 13h5"/></svg>Sun Tzu</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
         </div>
         <figcaption>Template editor. The Add button sits under the form, including the new-food fields. If something is missing, the message appears in this card, above the fields. Changes reach today and future days that haven't been changed or logged yet.</figcaption>
       </figure>
 
       <figure>
         <div class="phone">
-          <div class="ph-top"><b>Meal Plan Board</b><span>Log out</span></div>
+          <div class="ph-top"><b>Russell TRMNL Management</b><span>Log out</span></div><div class="ph-sub"><span>Today</span><span>History</span><span>Templates</span><span>Foods</span><span>Schedule</span><span class="on">Settings</span></div>
           <div class="ph-body">
             <h4>Settings</h4>
             <div class="pcard">
@@ -322,9 +343,55 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
               <span class="pbtn solid">Save and send now</span>
             </div>
           </div>
-          <div class="ph-tabs"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Today</span><span><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</span><span><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/></svg>Templates</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><circle cx="12" cy="13" r="4"/></svg>Foods</span><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>Schedule</span><span class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
+          <div class="ph-tabs"><span class="on"><svg viewBox="0 0 24 24"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1.5-4 4-4 8h4"/></svg>Meal Plan</span><span><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>Shopping</span><span><svg viewBox="0 0 24 24"><path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2zM2 11h20M9 4c0 1.5 1 1.5 1 3M14 4c0 1.5 1 1.5 1 3"/></svg>Dinners</span><span><svg viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6zM6 4a2 2 0 0 0-2 2v1h2M10 9h5M10 13h5"/></svg>Sun Tzu</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
         </div>
-        <figcaption>Settings: weather place, the optional daily target, meal times and instant-update status.</figcaption>
+        <figcaption>Meal Plan › Settings: weather place, the optional daily target, meal times and instant-update status.</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="ph-top"><b>Russell TRMNL Management</b><span>Log out</span></div>
+          <div class="ph-body">
+            <h4>Shopping list</h4><span class="k" style="font-size:.72rem">7 to buy · 2 ticked off</span>
+            <div class="pcard"><span class="pin">e.g. Milk</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px"><span class="pin">How many?</span><span class="pin">Aisle: auto</span></div><span class="pbtn solid">Add to list</span></div>
+            <div class="pcard"><b>Buy again</b><div class="chips" style="flex-wrap:wrap"><span>+ Orange juice</span><span>+ Yoghurt</span><span>+ Cheddar</span></div></div>
+            <div class="pcard"><div class="row"><b>On the list</b><span class="pbtn" style="padding:3px 8px">Clear 2 bought</span></div>
+              <span class="aisle-k">Fruit &amp; veg</span>
+              <div><span class="ptick"></span>Bananas</div><div><span class="ptick"></span>Tomatoes <span class="k">· 6</span></div>
+              <span class="aisle-k">Dairy &amp; eggs</span>
+              <div><span class="ptick"></span>Milk <span class="k">· 2 pints</span></div>
+              <span class="aisle-k">Bakery</span>
+              <div class="got"><span class="ptick on"></span>Bread</div>
+              <span class="aisle-k">Cupboard</span>
+              <div><span class="ptick"></span>Pasta</div><div><span class="ptick"></span>Tinned tomatoes <span class="k">· 2</span></div>
+            </div>
+          </div>
+          <div class="ph-tabs"><span><svg viewBox="0 0 24 24"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1.5-4 4-4 8h4"/></svg>Meal Plan</span><span class="on"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>Shopping</span><span><svg viewBox="0 0 24 24"><path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2zM2 11h20M9 4c0 1.5 1 1.5 1 3M14 4c0 1.5 1 1.5 1 3"/></svg>Dinners</span><span><svg viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6zM6 4a2 2 0 0 0-2 2v1h2M10 9h5M10 13h5"/></svg>Sun Tzu</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
+        </div>
+        <figcaption>Shopping list: add items by aisle, or tap one you&rsquo;ve bought before. Ticked items leave the TRMNL straight away and stay here, greyed out, until you clear them.</figcaption>
+      </figure>
+
+      <figure>
+        <div class="phone">
+          <div class="ph-top"><b>Russell TRMNL Management</b><span>Log out</span></div>
+          <div class="ph-body">
+            <div class="row" style="display:flex;justify-content:space-between;align-items:center"><h4>Family dinners</h4><span style="display:flex;gap:4px"><span class="pbtn" style="padding:3px 9px">‹</span><span class="pbtn" style="padding:3px 9px">›</span></span></div>
+            <span class="k" style="font-size:.72rem">Week of 14 December 2026</span>
+            <div class="pcard" style="gap:2px">
+              <div class="dnr"><b>Mon</b><span class="pin">Spaghetti bolognese</span></div>
+              <div class="dnr"><b>Tue</b><span class="pin">Fish pie</span></div>
+              <div class="dnr"><b>Wed</b><span class="pin">Chicken fajitas</span></div>
+              <div class="dnr"><b>Thu</b><span class="pin">Dinner</span></div>
+              <div class="dnr"><b>Fri</b><span class="pin">Homemade pizza · Film night</span></div>
+              <div class="dnr"><b>Sat</b><span class="pin">Roast chicken</span></div>
+              <div class="dnr on"><b style="color:var(--accent)">Sun</b><span class="pin" style="color:var(--fg)">Soup and toasties</span></div>
+              <span class="pbtn solid" style="margin-top:6px">Save week</span>
+            </div>
+            <span class="pbtn">Copy the week before into empty days</span>
+          </div>
+          <div class="ph-tabs"><span><svg viewBox="0 0 24 24"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1.5-4 4-4 8h4"/></svg>Meal Plan</span><span><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>Shopping</span><span class="on"><svg viewBox="0 0 24 24"><path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7v-2zM2 11h20M9 4c0 1.5 1 1.5 1 3M14 4c0 1.5 1 1.5 1 3"/></svg>Dinners</span><span><svg viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6zM6 4a2 2 0 0 0-2 2v1h2M10 9h5M10 13h5"/></svg>Sun Tzu</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</span></div>
+        </div>
+        <figcaption>Family dinners: one dish per day with an optional note, Monday to Sunday. Past dishes are suggested as you type, and earlier weeks are kept.</figcaption>
       </figure>
     </div>
   </section>
@@ -340,6 +407,9 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
       <div class="feat"><h3>Schedule</h3><p>A template for each weekday, plus date overrides with their own note for holidays or changes from the dietitian.</p></div>
       <div class="feat"><h3>Instant updates</h3><p>Saves that change today's screen are pushed to larapaper straight away. A scheduler pushes again at each meal's start time, and once an hour regardless.</p></div>
       <div class="feat"><h3>Weather</h3><p>Current conditions, high and low, and chance of rain for Gamlingay from Open-Meteo (no API key). Cached for 30 minutes.</p></div>
+      <div class="feat"><h3>Shopping list</h3><p>Items with an optional quantity, grouped by aisle. Tick them off in the shop; ticked items leave the screen at once and can be cleared later. &ldquo;Buy again&rdquo; re-adds favourites in one tap, in the aisle they went in last time.</p></div>
+      <div class="feat"><h3>Family dinners</h3><p>A dish and note for each date. The screen shows the current week with tonight highlighted. Copy last week forward, browse past weeks, and get suggestions from dishes you&rsquo;ve planned before.</p></div>
+      <div class="feat"><h3>A menu per plugin</h3><p>Meal Plan, Shopping list, Family dinners and Sun Tzu each have their own menu and settings. Shared settings (timezone, display token, password) stay under Settings.</p></div>
       <div class="feat"><h3>Private by design</h3><p>Password-protected admin, a rotatable feed token, HTTPS on the home network only, and calories kept out of everything the display receives.</p></div>
     </div>
   </section>
@@ -350,7 +420,7 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
     <div class="scroller"><table class="t">
       <thead><tr><th>Address</th><th>What</th><th>Notes</th></tr></thead>
       <tbody>
-        <tr><td class="mono">https://meals.local:4568</td><td>Meal Plan Board admin</td><td>Home Wi-Fi only. http:// on this port redirects to https://.</td></tr>
+        <tr><td class="mono">https://meals.local:4568</td><td>Russell TRMNL Management (admin)</td><td>Home Wi-Fi only. http:// on this port redirects to https://.</td></tr>
         <tr><td class="mono">https://trmnl.local:4569</td><td>larapaper in a browser</td><td>Same certificate as the meals site.</td></tr>
         <tr><td class="mono">http://192.168.1.139:4567</td><td>larapaper for the TRMNL device</td><td>Stays plain HTTP; the device talks to it directly.</td></tr>
         <tr><td class="mono">…/trust</td><td>Certificate install page</td><td>Trust the NAS certificate once per phone or computer.</td></tr>
@@ -380,7 +450,8 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
       <thead><tr><th>From &rarr; to</th><th>Endpoint</th><th>What for</th></tr></thead>
       <tbody>
         <tr><td>larapaper &rarr; trmnl-meal-plan</td><td class="mono">/api/today?token=&hellip;</td><td>Meal Plan feed (fallback polling). Names and portions only, never calories</td></tr>
-        <tr><td>trmnl-meal-plan &rarr; larapaper</td><td class="mono">custom plugin webhook</td><td>Instant pushes on save, at meal times and hourly</td></tr>
+        <tr><td>larapaper &rarr; trmnl-meal-plan</td><td class="mono">/api/shopping, /api/dinners</td><td>Shopping list and Family dinners feeds (same token)</td></tr>
+        <tr><td>trmnl-meal-plan &rarr; larapaper</td><td class="mono">custom plugin webhooks</td><td>Instant pushes for Meal Plan, Shopping list and Family dinners on save, when the meal or day changes, and hourly</td></tr>
         <tr><td>larapaper &rarr; suntzu-api</td><td class="mono">/v1/getquote</td><td>A new quote every 30 minutes</td></tr>
         <tr><td>suntzu-api &rarr; trmnl-meal-plan</td><td class="mono">/api/suntzu-sources</td><td>Which joke sources are switched on; read at most once a minute</td></tr>
       </tbody>
@@ -394,7 +465,7 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
                                ├─ :4568 ──▶ trmnl-meal-plan   <span class="c">PHP + SQLite, admin + feed</span>
                                └─ :4569 ──▶ larapaper-app-1   <span class="c">TRUSTED_PROXIES set so links are https</span>
 
-trmnl-meal-plan ──POST webhook──▶ larapaper  <span class="c">on save · at meal times · hourly (no calories)</span>
+trmnl-meal-plan ──POST webhook──▶ larapaper  <span class="c">Meal Plan, Shopping list, Family dinners: on save · when the time or date changes · hourly</span>
 trmnl-meal-plan ──GET──▶ api.open-meteo.com  <span class="c">weather, every 30 min</span>
 larapaper ──render Liquid──▶ PNG ◀──HTTP :4567── TRMNL "OG Kitchen"  <span class="c">wakes every 15 min</span>
 
@@ -446,6 +517,7 @@ nas-local-names ──mDNS──▶ meals.local, trmnl.local → 192.168.1.139  
       <div><b>Add button at the bottom</b><span class="c">b83df1d</span><p>On templates and days, Add now sits under the add-food form, after the &ldquo;Create a new food&rdquo; fields.</p></div>
       <div><b>Errors in the right card</b><span class="c">d447ea7</span><p>If a food can&rsquo;t be added, the message appears inside that meal&rsquo;s card, above its fields, and what was typed is kept.</p></div>
       <div><b>Tom&rsquo;s jokes and source switches</b><span class="c">3b377bc</span><p>Sun Tzu gains Tom&rsquo;s Shit Jokes as a fifth source, with rude, food, drink and health categories skipped and toilet words added to the filter. Each source can be switched on or off in Settings. New &ldquo;APIs used&rdquo; list on this page.</p></div>
+      <div><b>Shopping list, Family dinners and a menu per plugin</b><span class="c">b0c0dc9</span><p>Two new TRMNL plugins run from the admin, now called Russell TRMNL Management. Each plugin has its own menu; Meal Plan settings and the Sun Tzu sources moved out of Settings.</p></div>
     </div>
   </section>
 
@@ -458,6 +530,8 @@ nas-local-names ──mDNS──▶ meals.local, trmnl.local → 192.168.1.139  
       <li>Addresses keep their port numbers, because the NAS uses ports 80 and 443 for its own admin redirect.</li>
       <li>A day follows its template until you change or log something on it. After that, template edits no longer reach it; use <b>Go back to the schedule</b> on that day to re-attach it (this clears its logging).</li>
       <li>Past dates are never filled in automatically, so History only shows days that were actually recorded.</li>
+      <li>Family dinners shows the current Monday-to-Sunday week, so on a Sunday evening the screen still shows this week, even once next week is planned.</li>
+      <li>The shopping list and dinners share the Meal Plan&rsquo;s display token. Making a new token in Settings means updating all three polling URLs in larapaper.</li>
       <li>Keep the <code>meals_caddy_data</code> volume. Losing it means every device has to trust a new certificate.</li>
     </ul>
   </section>
