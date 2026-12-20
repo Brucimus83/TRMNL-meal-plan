@@ -123,6 +123,7 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
 .pbtn { border: 1px solid var(--accent); color: var(--accent); border-radius: 8px; text-align: center; padding: 7px; font-size: .78rem; }
 .pbtn.solid { background: var(--accent); color: var(--surface); }
 .pin { border: 1px solid var(--line); background: var(--bg); border-radius: 7px; padding: 6px 8px; color: var(--muted); font-size: .76rem; }
+.host { color: var(--muted); font-size: .78em; overflow-wrap: anywhere; }
 .small-k { font-size: .65rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .pill { font-size: .68rem; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; white-space: nowrap; }
 .pill.priv { background: transparent; border: 1px solid var(--warn); color: var(--warn); }
@@ -164,7 +165,7 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
     <p class="lede">A small web app where a parent builds daily meal plans from a food library and logs what was eaten each day, and a larapaper plugin that shows today's six meals and the local weather on the TRMNL e-ink display. Calories are stored and totalled for the admin only and never reach the display.</p>
     <div class="meta">
       <span class="tag">Updated <b>19 Dec 2026</b></span>
-      <span class="tag">Matches commit <b>d447ea7</b></span>
+      <span class="tag">Matches commit <b>3b377bc</b></span>
       <span class="tag">Repo <b>Brucimus83/TRMNL-meal-plan</b></span>
     </div>
   </header>
@@ -357,6 +358,35 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
     </table></div>
   </section>
 
+  <section id="apis">
+    <span class="eyebrow">Outside services</span>
+    <h2>APIs used</h2>
+    <p>Every outside service the NAS calls. All are free and need no account or API key. Nothing about meals, foods or calories is ever sent to any of them.</p>
+    <div class="scroller"><table class="t">
+      <thead><tr><th>API</th><th>Plugin</th><th>What for</th><th>Key</th><th>Switch off in</th></tr></thead>
+      <tbody>
+        <tr><td><b>Open-Meteo forecast</b><br><span class="mono host">api.open-meteo.com</span></td><td>Meal Plan</td><td>Weather in the bottom bar, fetched at most every 30 minutes</td><td>No</td><td>Settings &rsaquo; empty &ldquo;Weather for&rdquo;</td></tr>
+        <tr><td><b>Open-Meteo geocoding</b><br><span class="mono host">geocoding-api.open-meteo.com</span></td><td>Meal Plan</td><td>Turns a new weather place name into a location, only when you change it</td><td>No</td><td>Only used on save</td></tr>
+        <tr><td><b>Advice Slip</b><br><span class="mono host">api.adviceslip.com</span></td><td>Sun Tzu</td><td>One-line advice</td><td>No</td><td>Settings &rsaquo; Sun Tzu quotes</td></tr>
+        <tr><td><b>Corporate BS Generator</b><br><span class="mono host">corporatebs-generator.sameerkumar.website</span></td><td>Sun Tzu</td><td>Business buzzword nonsense</td><td>No</td><td>Settings &rsaquo; Sun Tzu quotes</td></tr>
+        <tr><td><b>icanhazdadjoke</b><br><span class="mono host">icanhazdadjoke.com</span></td><td>Sun Tzu</td><td>Dad jokes</td><td>No</td><td>Settings &rsaquo; Sun Tzu quotes</td></tr>
+        <tr><td><b>JokeAPI</b><br><span class="mono host">v2.jokeapi.dev</span></td><td>Sun Tzu</td><td>Puns and misc jokes, safe mode only</td><td>No</td><td>Settings &rsaquo; Sun Tzu quotes</td></tr>
+        <tr><td><b>Tom&rsquo;s Shit Jokes</b><br><span class="mono host">www.tomsshitjokes.com/wp-json/tsj/v1/random</span></td><td>Sun Tzu</td><td>Groan-worthy one-liners. Rude, food, drink, health and people-group categories and picture jokes are skipped</td><td>No</td><td>Settings &rsaquo; Sun Tzu quotes</td></tr>
+      </tbody>
+    </table></div>
+    <h3 style="margin-top:18px">Inside the NAS</h3>
+    <p class="muted">These calls stay on the Docker network and never leave the house.</p>
+    <div class="scroller"><table class="t">
+      <thead><tr><th>From &rarr; to</th><th>Endpoint</th><th>What for</th></tr></thead>
+      <tbody>
+        <tr><td>larapaper &rarr; trmnl-meal-plan</td><td class="mono">/api/today?token=&hellip;</td><td>Meal Plan feed (fallback polling). Names and portions only, never calories</td></tr>
+        <tr><td>trmnl-meal-plan &rarr; larapaper</td><td class="mono">custom plugin webhook</td><td>Instant pushes on save, at meal times and hourly</td></tr>
+        <tr><td>larapaper &rarr; suntzu-api</td><td class="mono">/v1/getquote</td><td>A new quote every 30 minutes</td></tr>
+        <tr><td>suntzu-api &rarr; trmnl-meal-plan</td><td class="mono">/api/suntzu-sources</td><td>Which joke sources are switched on; read at most once a minute</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
   <section>
     <span class="eyebrow">How it fits together</span>
     <h2>Architecture</h2>
@@ -369,7 +399,8 @@ trmnl-meal-plan ──GET──▶ api.open-meteo.com  <span class="c">weather, 
 larapaper ──render Liquid──▶ PNG ◀──HTTP :4567── TRMNL "OG Kitchen"  <span class="c">wakes every 15 min</span>
 
 larapaper ──GET every 30 min──▶ suntzu-api  <span class="c">second plugin: funny quotes credited to Sun Tzu</span>
-suntzu-api ──GET──▶ adviceslip, corporate BS, icanhazdadjoke, JokeAPI  <span class="c">kitchen word filter</span>
+suntzu-api ──GET──▶ adviceslip, corporate BS, icanhazdadjoke, JokeAPI, Tom&rsquo;s Shit Jokes  <span class="c">kitchen filter</span>
+suntzu-api ──GET──▶ trmnl-meal-plan /api/suntzu-sources  <span class="c">which sources are on</span>
 
 nas-local-names ──mDNS──▶ meals.local, trmnl.local → 192.168.1.139  <span class="c">home network only</span></div>
     <div class="scroller"><table class="t">
@@ -379,7 +410,7 @@ nas-local-names ──mDNS──▶ meals.local, trmnl.local → 192.168.1.139  
         <tr><td class="mono">meals-https</td><td class="mono">caddy:2.8.4-alpine</td><td>HTTPS on 4568 and 4569. Certificate authority in the <code>meals_caddy_data</code> volume.</td></tr>
         <tr><td class="mono">nas-local-names</td><td class="mono">nas-local-names:latest</td><td>Announces the .local names through the NAS's avahi.</td></tr>
         <tr><td class="mono">larapaper-app-1</td><td class="mono">ghcr.io/usetrmnl/larapaper</td><td>Existing; Meal Plan plugin uses the webhook strategy.</td></tr>
-        <tr><td class="mono">suntzu-api</td><td class="mono">suntzu-api:latest</td><td>Sun Tzu as a Service: funny lines from free APIs, filtered for the kitchen and credited to Sun Tzu. No published port.</td></tr>
+        <tr><td class="mono">suntzu-api</td><td class="mono">suntzu-api:latest</td><td>Sun Tzu as a Service: funny lines from five free APIs, filtered for the kitchen and credited to Sun Tzu. Sources are switched on and off in the meals Settings. No published port.</td></tr>
       </tbody>
     </table></div>
   </section>
@@ -414,6 +445,7 @@ nas-local-names ──mDNS──▶ meals.local, trmnl.local → 192.168.1.139  
       <div><b>Eaten ticks on the display</b><span class="c">6d770c0</span><p>Each food on the TRMNL gets a checkbox, ticked or half-filled as it is logged. Finished meals show Done. Skipped foods stay unticked.</p></div>
       <div><b>Add button at the bottom</b><span class="c">b83df1d</span><p>On templates and days, Add now sits under the add-food form, after the &ldquo;Create a new food&rdquo; fields.</p></div>
       <div><b>Errors in the right card</b><span class="c">d447ea7</span><p>If a food can&rsquo;t be added, the message appears inside that meal&rsquo;s card, above its fields, and what was typed is kept.</p></div>
+      <div><b>Tom&rsquo;s jokes and source switches</b><span class="c">3b377bc</span><p>Sun Tzu gains Tom&rsquo;s Shit Jokes as a fifth source, with rude, food, drink and health categories skipped and toilet words added to the filter. Each source can be switched on or off in Settings. New &ldquo;APIs used&rdquo; list on this page.</p></div>
     </div>
   </section>
 
