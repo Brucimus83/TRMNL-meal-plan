@@ -251,3 +251,10 @@ tr.untracked td { padding-top: 6px; padding-bottom: 6px; }
 }
 svg.chart.narrow { display: none; }
 @media (max-width: 760px) { svg.chart.wide { display: none; } svg.chart.narrow { display: block; } .chart .ax { font-size: 11px; } }
+/* E-ink preview: eaten checkboxes */
+.meal li { display: flex; gap: 6px; align-items: flex-start; }
+.meal .bx { flex: none; box-sizing: border-box; width: 13px; height: 13px; margin-top: 2px; border: 2px solid currentColor; border-radius: 3px; position: relative; }
+.meal .bx.eaten { background: currentColor; }
+.meal .bx.eaten::after { content: ""; position: absolute; left: 3px; top: 0; width: 3px; height: 6px; border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.meal.now .bx.eaten::after { border-color: var(--ink); }
+.meal .bx.half { background: linear-gradient(to right, currentColor 50%, transparent 50%); }

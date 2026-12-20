@@ -4,10 +4,10 @@
     {% for meal in meals %}
     <div class="mp-card{% if meal.state == 'now' %} mp-card--now{% elsif meal.state == 'past' %} mp-card--past{% endif %}">
       <div class="mp-hd"><span class="mp-name">{{ meal.label }}</span><span class="mp-time">{{ meal.time }}</span></div>
-      {% if meal.is_now %}<span class="mp-tag">Now</span>{% elsif meal.is_next %}<span class="mp-tag">Next</span>{% endif %}
+      {% if meal.is_now or meal.is_next or meal.done %}<span class="mp-tag">{% if meal.is_now %}Now{% elsif meal.is_next %}Next{% endif %}{% if meal.done %}{% if meal.is_now or meal.is_next %} · {% endif %}✓ Done{% endif %}</span>{% endif %}
       <ul class="mp-items">
         {% for item in meal.items %}
-        <li>{{ item.name }}{% if item.portion and item.portion != '' %} <span class="mp-portion">· {{ item.portion }}</span>{% endif %}</li>
+        <li class="mp-it"><span class="mp-box{% if item.eaten %} mp-box--eaten{% elsif item.half %} mp-box--half{% endif %}"></span><span>{{ item.name }}{% if item.portion and item.portion != '' %} <span class="mp-portion">· {{ item.portion }}</span>{% endif %}</span></li>
         {% else %}
         <li class="mp-portion">Nothing planned</li>
         {% endfor %}

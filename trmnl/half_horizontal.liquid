@@ -3,14 +3,14 @@
   <div class="mp-grid mp-grid--half">
     {% if current %}
     <div class="mp-card mp-card--now">
-      <div class="mp-hd"><span class="mp-name">Now · {{ current.label }}</span><span class="mp-time">{{ current.time }}</span></div>
-      <ul class="mp-items">{% for item in current.items limit: 4 %}<li>{{ item.name }}</li>{% else %}<li>Nothing planned</li>{% endfor %}</ul>
+      <div class="mp-hd"><span class="mp-name">Now · {{ current.label }}{% if current.done %} ✓{% endif %}</span><span class="mp-time">{{ current.time }}</span></div>
+      <ul class="mp-items">{% for item in current.items limit: 4 %}<li class="mp-it"><span class="mp-box{% if item.eaten %} mp-box--eaten{% elsif item.half %} mp-box--half{% endif %}"></span><span>{{ item.name }}</span></li>{% else %}<li>Nothing planned</li>{% endfor %}</ul>
     </div>
     {% endif %}
     {% if next %}
     <div class="mp-card">
-      <div class="mp-hd"><span class="mp-name">Next · {{ next.label }}</span><span class="mp-time">{{ next.time }}</span></div>
-      <ul class="mp-items">{% for item in next.items limit: 4 %}<li>{{ item.name }}</li>{% else %}<li>Nothing planned</li>{% endfor %}</ul>
+      <div class="mp-hd"><span class="mp-name">Next · {{ next.label }}{% if next.done %} ✓{% endif %}</span><span class="mp-time">{{ next.time }}</span></div>
+      <ul class="mp-items">{% for item in next.items limit: 4 %}<li class="mp-it"><span class="mp-box{% if item.eaten %} mp-box--eaten{% elsif item.half %} mp-box--half{% endif %}"></span><span>{{ item.name }}</span></li>{% else %}<li>Nothing planned</li>{% endfor %}</ul>
     </div>
     {% endif %}
   </div>

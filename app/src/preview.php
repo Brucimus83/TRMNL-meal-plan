@@ -7,10 +7,12 @@ function eink_html(array $d): string
     $cards = '';
     foreach ($d['meals'] as $m) {
         $cls = 'meal ' . $m['state'];
-        $tag = $m['is_now'] ? '<span class="tag">Now</span>' : ($m['is_next'] ? '<span class="tag">Next</span>' : '');
+        $tagText = trim(($m['is_now'] ? 'Now' : ($m['is_next'] ? 'Next' : '')) . (!empty($m['done']) ? (($m['is_now'] || $m['is_next']) ? ' · ' : '') . '✓ Done' : ''));
+        $tag = $tagText !== '' ? '<span class="tag">' . $tagText . '</span>' : '';
         $li = '';
         foreach ($m['items'] as $it) {
-            $li .= '<li>' . h($it['name']) . ($it['portion'] !== '' ? ' <span class="q">' . h($it['portion']) . '</span>' : '') . '</li>';
+            $bx = !empty($it['eaten']) ? ' eaten' : (!empty($it['half']) ? ' half' : '');
+            $li .= '<li><span class="bx' . $bx . '"></span><span>' . h($it['name']) . ($it['portion'] !== '' ? ' <span class="q">' . h($it['portion']) . '</span>' : '') . '</span></li>';
         }
         if ($li === '') {
             $li = '<li class="q">Nothing planned</li>';

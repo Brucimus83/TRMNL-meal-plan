@@ -29,7 +29,7 @@ function display_payload(?DateTimeImmutable $now = null, ?array $planOverride = 
         $items = [];
         foreach (day_items($day['date']) as $slot => $rows) {
             foreach ($rows as $r) {
-                $items[$slot][] = ['name' => $r['name'], 'quantity' => $r['quantity'], 'portion_display' => $r['portion']];
+                $items[$slot][] = ['name' => $r['name'], 'quantity' => $r['quantity'], 'portion_display' => $r['portion'], 'status' => $r['status']];
             }
         }
         $plan = $items ? ['name' => $day['plan_name']] : null;
@@ -50,11 +50,18 @@ function display_payload(?DateTimeImmutable $now = null, ?array $planOverride = 
     $meals = [];
     foreach ($slots as $i => $s) {
         $list = [];
+        $ticked = 0;
         foreach ($items[$s['key']] ?? [] as $it) {
             $q = (float) $it['quantity'];
+            // Only eaten and half are shown; skipped looks the same as not yet logged,
+            // so the shared screen never calls out a missed food.
+            $mark = in_array($it['status'] ?? '', ['eaten', 'half'], true) ? $it['status'] : '';
+            $ticked += $mark !== '' ? 1 : 0;
             $list[] = [
                 'name' => ($q != 1.0 ? fmt_qty($q) . ' × ' : '') . $it['name'],
                 'portion' => $showPortions ? (string) $it['portion_display'] : '',
+                'eaten' => $mark === 'eaten',
+                'half' => $mark === 'half',
             ];
         }
         $state = $nowIdx === null ? 'upcoming' : ($i < $nowIdx ? 'past' : ($i === $nowIdx ? 'now' : 'upcoming'));
@@ -67,6 +74,8 @@ function display_payload(?DateTimeImmutable $now = null, ?array $planOverride = 
             'is_next' => $i === $nextIdx,
             'items' => $list,
             'item_count' => count($list),
+            'eaten_count' => $ticked,
+            'done' => $list && $ticked === count($list),
         ];
     }
 

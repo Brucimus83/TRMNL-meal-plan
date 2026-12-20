@@ -5,8 +5,8 @@
   {% if has_plan and show %}
   <div class="mp-grid mp-grid--one">
     <div class="mp-card">
-      <div class="mp-hd"><span class="mp-name">{{ heading }} · {{ show.label }}</span><span class="mp-time">{{ show.time }}</span></div>
-      <ul class="mp-items">{% for item in show.items limit: 4 %}<li>{{ item.name }}</li>{% else %}<li>Nothing planned</li>{% endfor %}</ul>
+      <div class="mp-hd"><span class="mp-name">{{ heading }} · {{ show.label }}{% if show.done %} ✓{% endif %}</span><span class="mp-time">{{ show.time }}</span></div>
+      <ul class="mp-items">{% for item in show.items limit: 4 %}<li class="mp-it"><span class="mp-box{% if item.eaten %} mp-box--eaten{% elsif item.half %} mp-box--half{% endif %}"></span><span>{{ item.name }}</span></li>{% else %}<li>Nothing planned</li>{% endfor %}</ul>
     </div>
   </div>
   {% else %}

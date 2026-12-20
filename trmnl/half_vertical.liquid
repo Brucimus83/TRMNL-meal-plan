@@ -3,8 +3,8 @@
   <div class="mp-grid mp-grid--one">
     {% for meal in meals %}{% if meal.state != 'past' %}
     <div class="mp-card{% if meal.is_now %} mp-card--now{% endif %}">
-      <div class="mp-hd"><span class="mp-name">{{ meal.label }}</span><span class="mp-time">{{ meal.time }}</span></div>
-      <ul class="mp-items">{% for item in meal.items limit: 3 %}<li>{{ item.name }}</li>{% endfor %}</ul>
+      <div class="mp-hd"><span class="mp-name">{{ meal.label }}{% if meal.done %} ✓{% endif %}</span><span class="mp-time">{{ meal.time }}</span></div>
+      <ul class="mp-items">{% for item in meal.items limit: 3 %}<li class="mp-it"><span class="mp-box{% if item.eaten %} mp-box--eaten{% elsif item.half %} mp-box--half{% endif %}"></span><span>{{ item.name }}</span></li>{% endfor %}</ul>
     </div>
     {% endif %}{% endfor %}
   </div>
