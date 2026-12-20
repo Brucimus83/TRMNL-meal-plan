@@ -166,7 +166,7 @@ function new_food_fields(string $sk): string
         . '<label>Name<input name="new_name" id="new-name-' . $sk . '"></label>'
         . '<label>Default portion<input name="new_portion" id="new-portion-' . $sk . '" placeholder="e.g. 1 bowl"></label>'
         . '<label>Calories<input type="number" name="new_calories" id="new-kcal-' . $sk . '" min="0" inputmode="numeric"></label>'
-        . '<p class="muted small">Leave the list above on “Choose a food…” and press Add.</p></div></details>';
+        . '<p class="muted small">Leave the list above on “Choose a food…” and press Add below.</p></div></details>';
 }
 
 function long_date(string $date): string
@@ -258,9 +258,9 @@ function day_page(string $date): never
             . '<select name="food_id" id="add-food-' . $sk . '" aria-label="Food">' . $foodOpts . '</select>'
             . '<div class="add-row"><input type="number" name="quantity" id="add-qty-' . $sk . '" value="1" step="0.25" min="0.25" aria-label="Quantity" title="Quantity (multiplies calories)">'
             . '<input name="portion" id="add-portion-' . $sk . '" placeholder="Portion (optional)" aria-label="Portion override"></div>'
-            . '<div class="add-row"><select name="as" id="add-as-' . $sk . '" aria-label="Add as"><option value="planned">Add to the plan</option><option value="extra">Extra, already eaten</option></select>'
-            . '<button class="btn solid" type="submit">Add</button></div>'
+            . '<select name="as" id="add-as-' . $sk . '" aria-label="Add as"><option value="planned">Add to the plan</option><option value="extra">Extra, already eaten</option></select>'
             . new_food_fields($sk)
+            . '<button class="btn solid add-submit" type="submit">Add</button>'
             . '</form></details></section>';
     }
 
@@ -724,13 +724,9 @@ if (preg_match('#^/plans/(\d+)$#', $path, $m)) {
             . '<input type="hidden" name="slot_key" value="' . $sk . '">'
             . '<select name="food_id" id="add-food-' . $sk . '" aria-label="Food">' . $foodOpts . '</select>'
             . '<div class="add-row"><input type="number" name="quantity" id="add-qty-' . $sk . '" value="1" step="0.25" min="0.25" aria-label="Quantity" title="Quantity (multiplies calories)">'
-            . '<input name="portion" id="add-portion-' . $sk . '" placeholder="Portion (optional)" aria-label="Portion override">'
-            . '<button class="btn solid" type="submit">Add</button></div>'
-            . '<details class="newfood"><summary>Not in the list? Create a new food</summary><div class="newfood-fields">'
-            . '<label>Name<input name="new_name" id="new-name-' . $sk . '"></label>'
-            . '<label>Default portion<input name="new_portion" id="new-portion-' . $sk . '" placeholder="e.g. 1 bowl"></label>'
-            . '<label>Calories<input type="number" name="new_calories" id="new-kcal-' . $sk . '" min="0" inputmode="numeric"></label>'
-            . '<p class="muted small">Leave the list above on “Choose a food…” and press Add.</p></div></details>'
+            . '<input name="portion" id="add-portion-' . $sk . '" placeholder="Portion (optional)" aria-label="Portion override"></div>'
+            . new_food_fields($sk)
+            . '<button class="btn solid add-submit" type="submit">Add</button>'
             . '</form></details></section>';
     }
     $noFoods = $foods ? '' : '<div class="flash flash-warn">Your food library is empty. <a href="/foods">Add foods</a> first, then come back to build this plan.</div>';

@@ -258,3 +258,6 @@ svg.chart.narrow { display: none; }
 .meal .bx.eaten::after { content: ""; position: absolute; left: 3px; top: 0; width: 3px; height: 6px; border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .meal.now .bx.eaten::after { border-color: var(--ink); }
 .meal .bx.half { background: linear-gradient(to right, currentColor 50%, transparent 50%); }
+/* Add-food form: the submit button sits last, under any new-food fields */
+.add .add-submit { align-self: stretch; margin-top: 4px; }
+@media (min-width: 761px) { .add .add-submit { align-self: flex-start; min-width: 120px; } }
