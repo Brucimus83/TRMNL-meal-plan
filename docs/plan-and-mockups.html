@@ -172,7 +172,7 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
     <p class="lede">One admin site for four TRMNL plugins on the kitchen e-ink display: the <b>Meal Plan</b> (daily meal plans built from a food library, with what was eaten logged each day), a <b>Shopping list</b>, <b>Family dinners</b> for the week, and <b>Sun Tzu</b> (silly jokes credited to the general). Calories are stored and totalled for the admin only and never reach the display.</p>
     <div class="meta">
       <span class="tag">Updated <b>20 Dec 2026</b></span>
-      <span class="tag">Matches commit <b>b0c0dc9</b></span>
+      <span class="tag">Matches commit <b>0346456</b></span>
       <span class="tag">Repo <b>Brucimus83/TRMNL-meal-plan</b></span>
     </div>
   </header>
@@ -467,7 +467,7 @@ figcaption { color: var(--muted); font-size: .9rem; max-width: 66ch; }
 
 trmnl-meal-plan ──POST webhook──▶ larapaper  <span class="c">Meal Plan, Shopping list, Family dinners: on save · when the time or date changes · hourly</span>
 trmnl-meal-plan ──GET──▶ api.open-meteo.com  <span class="c">weather, every 30 min</span>
-larapaper ──render Liquid──▶ PNG ◀──HTTP :4567── TRMNL "OG Kitchen"  <span class="c">wakes every 15 min</span>
+larapaper ──render Liquid──▶ PNG ◀──HTTP :4567── TRMNL "OG Kitchen"  <span class="c">wakes every 10 min</span>
 
 larapaper ──GET every 30 min──▶ suntzu-api  <span class="c">second plugin: funny quotes credited to Sun Tzu</span>
 suntzu-api ──GET──▶ adviceslip, corporate BS, icanhazdadjoke, JokeAPI, Tom&rsquo;s Shit Jokes  <span class="c">kitchen filter</span>
@@ -518,6 +518,7 @@ nas-local-names ──mDNS──▶ meals.local, trmnl.local → 192.168.1.139  
       <div><b>Errors in the right card</b><span class="c">d447ea7</span><p>If a food can&rsquo;t be added, the message appears inside that meal&rsquo;s card, above its fields, and what was typed is kept.</p></div>
       <div><b>Tom&rsquo;s jokes and source switches</b><span class="c">3b377bc</span><p>Sun Tzu gains Tom&rsquo;s Shit Jokes as a fifth source, with rude, food, drink and health categories skipped and toilet words added to the filter. Each source can be switched on or off in Settings. New &ldquo;APIs used&rdquo; list on this page.</p></div>
       <div><b>Shopping list, Family dinners and a menu per plugin</b><span class="c">b0c0dc9</span><p>Two new TRMNL plugins run from the admin, now called Russell TRMNL Management. Each plugin has its own menu; Meal Plan settings and the Sun Tzu sources moved out of Settings.</p></div>
+      <div><b>Calmer screen, clearer shopping list</b><span class="c">0346456</span><p>The TRMNL wakes every 10 minutes and Meal Plan is every other screen. On half the screen, the shopping list uses one wide column when it fits and wraps long names. Low-battery alerts go out by email.</p></div>
     </div>
   </section>
 
@@ -525,7 +526,8 @@ nas-local-names ──mDNS──▶ meals.local, trmnl.local → 192.168.1.139  
     <span class="eyebrow">Known limits</span>
     <h2>Things to know</h2>
     <ul class="clean">
-      <li>The TRMNL can't be woken remotely. Updates appear on its next wake, every 15 minutes unless the refresh rate is lowered in larapaper.</li>
+      <li>The TRMNL can't be woken remotely. It wakes every 10 minutes (600 seconds in larapaper) and shows the next playlist item. Meal Plan is every other screen, so its updates appear within about 20 minutes. It sleeps from 22:00 to 06:00.</li>
+      <li>larapaper emails a low-battery alert when the TRMNL drops to 45%. It checks once a day at 10:00.</li>
       <li>Each new phone or computer needs the NAS certificate installed once from the <code>/trust</code> page.</li>
       <li>Addresses keep their port numbers, because the NAS uses ports 80 and 443 for its own admin redirect.</li>
       <li>A day follows its template until you change or log something on it. After that, template edits no longer reach it; use <b>Go back to the schedule</b> on that day to re-attach it (this clears its logging).</li>
