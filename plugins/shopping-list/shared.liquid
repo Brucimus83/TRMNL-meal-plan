@@ -9,6 +9,11 @@
   .sl-qty { font-size: 14px; }
   .sl-sm .sl-it { font-size: 16px; line-height: 22px; }
   .sl-sm .sl-aisle { font-size: 11px; }
+  .sl-wrapped .sl-it { white-space: normal; overflow: visible; align-items: flex-start; }
+  .sl-wrapped .sl-it > span:last-child { overflow: visible; overflow-wrap: anywhere; min-width: 0; }
+  .sl-wrapped .sl-qty { white-space: nowrap; }
+  .sl-wrapped .sl-box { margin-top: 6px; }
+  .sl-wrapped.sl-sm .sl-box { margin-top: 5px; }
   .sl-more { font-size: 14px; font-weight: 700; text-align: right; padding-top: 2px; }
   .sl-empty { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 26px; font-weight: 700; }
 </style>

@@ -1,9 +1,16 @@
+{%- comment -%}
+  Heights are estimated in pixels so nothing is clipped unnoticed: one full-width column when the
+  whole list fits, otherwise two narrower columns, with "+ N more" for whatever is left over.
+{%- endcomment -%}
+{% assign tall = 0 %}
+{% for r in rows %}{% if r.kind == 'aisle' %}{% assign tall = tall | plus: 31 %}{% else %}{% assign len = r.text | append: r.qty | size | plus: 3 %}{% assign h = len | divided_by: 32 | plus: 1 | times: 25 %}{% assign tall = tall | plus: h %}{% endif %}{% endfor %}
+{% if tall <= 400 %}{% assign cols = 1 %}{% assign per = 32 %}{% assign line = 25 %}{% assign head = 31 %}{% assign room = 400 %}{% else %}{% assign cols = 2 %}{% assign per = 18 %}{% assign line = 23 %}{% assign head = 27 %}{% assign room = 735 %}{% endif %}
 <div class="layout layout--col layout--stretch">
   {% if count > 0 %}
   <div class="sl-wrap">
-  {% assign shown = 0 %}
-  <div class="sl-cols sl-cols--2 sl-sm">
-    {% for r in rows limit: 32 %}{% if r.kind == 'aisle' %}{% unless forloop.last %}<div class="sl-aisle">{{ r.text }}</div>{% endunless %}{% else %}{% assign shown = shown | plus: 1 %}<div class="sl-it"><span class="sl-box"></span><span>{{ r.text }}{% if r.qty and r.qty != '' %} <span class="sl-qty">· {{ r.qty }}</span>{% endif %}</span></div>{% endif %}{% endfor %}
+  {% assign shown = 0 %}{% assign used = 0 %}{% assign full = false %}{% assign aisle = '' %}
+  <div class="sl-cols sl-cols--{{ cols }} sl-wrapped{% if cols == 2 %} sl-sm{% endif %}">
+    {% for r in rows %}{% if r.kind == 'aisle' %}{% assign aisle = r.text %}{% elsif full == false %}{% assign len = r.text | append: r.qty | size | plus: 3 %}{% assign h = len | divided_by: per | plus: 1 | times: line %}{% if aisle != '' %}{% assign h = h | plus: head %}{% endif %}{% assign next = used | plus: h %}{% if next > room %}{% assign full = true %}{% else %}{% assign used = next %}{% assign shown = shown | plus: 1 %}{% if aisle != '' %}<div class="sl-aisle">{{ aisle }}</div>{% assign aisle = '' %}{% endif %}<div class="sl-it"><span class="sl-box"></span><span>{{ r.text }}{% if r.qty and r.qty != '' %} <span class="sl-qty">· {{ r.qty }}</span>{% endif %}</span></div>{% endif %}{% endif %}{% endfor %}
   </div>
   {% assign more = count | minus: shown %}
   {% if more > 0 %}<div class="sl-more">+ {{ more }} more</div>{% endif %}
